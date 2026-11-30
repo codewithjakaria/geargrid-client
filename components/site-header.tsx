@@ -7,9 +7,31 @@ import { useEffect, useState } from 'react';
 export function SiteHeader() {
   const pathname = usePathname();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isCustomer, setIsCustomer] = useState(false);
 
   useEffect(() => {
-    setIsLoggedIn(Boolean(localStorage.getItem('geargridToken')));
+    const token = localStorage.getItem('geargridToken');
+    const savedUser = localStorage.getItem('geargridUser');
+
+    setIsLoggedIn(Boolean(token));
+
+    if (!token) {
+      setIsCustomer(false);
+      return;
+    }
+
+    if (!savedUser) {
+      // Google login saves the JWT first; Google accounts use the customer role.
+      setIsCustomer(true);
+      return;
+    }
+
+    try {
+      const user = JSON.parse(savedUser) as { role?: string };
+      setIsCustomer(!user.role || user.role.toLowerCase() === 'customer');
+    } catch {
+      setIsCustomer(false);
+    }
   }, [pathname]);
 
   async function handleLogout() {
@@ -27,6 +49,7 @@ export function SiteHeader() {
     localStorage.removeItem('geargridToken');
     localStorage.removeItem('geargridUser');
     setIsLoggedIn(false);
+    setIsCustomer(false);
     window.location.assign('/');
   }
 
@@ -68,13 +91,20 @@ export function SiteHeader() {
             </svg>
           </span>
           {isLoggedIn ? (
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="rounded-xl bg-[#ff9d00] px-5 py-3 text-sm font-semibold text-[#111827] hover:bg-[#ffb52e] lg:text-base"
-            >
-              Log out
-            </button>
+            <>
+              {isCustomer && (
+                <Link href="/my-rentals" className="text-sm text-[#d6deea] hover:text-[#ffb000] lg:text-base">
+                  My Rentals
+                </Link>
+              )}
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="rounded-xl bg-[#ff9d00] px-5 py-3 text-sm font-semibold text-[#111827] hover:bg-[#ffb52e] lg:text-base"
+              >
+                Log out
+              </button>
+            </>
           ) : (
             <>
               <Link href="/register" className="text-sm text-[#d6deea] hover:text-[#ffb000] lg:text-base">
