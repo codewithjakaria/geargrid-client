@@ -8,6 +8,7 @@ export function SiteHeader() {
   const pathname = usePathname();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isCustomer, setIsCustomer] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
 
   useEffect(() => {
     const token = localStorage.getItem('geargridToken');
@@ -17,20 +18,24 @@ export function SiteHeader() {
 
     if (!token) {
       setIsCustomer(false);
+      setIsOwner(false);
       return;
     }
 
     if (!savedUser) {
       // Google login saves the JWT first; Google accounts use the customer role.
       setIsCustomer(true);
+      setIsOwner(false);
       return;
     }
 
     try {
       const user = JSON.parse(savedUser) as { role?: string };
       setIsCustomer(!user.role || user.role.toLowerCase() === 'customer');
+      setIsOwner(user.role?.toLowerCase() === 'owner');
     } catch {
       setIsCustomer(false);
+      setIsOwner(false);
     }
   }, [pathname]);
 
@@ -50,6 +55,7 @@ export function SiteHeader() {
     localStorage.removeItem('geargridUser');
     setIsLoggedIn(false);
     setIsCustomer(false);
+    setIsOwner(false);
     window.location.assign('/');
   }
 
@@ -95,6 +101,11 @@ export function SiteHeader() {
               {isCustomer && (
                 <Link href="/my-rentals" className="text-sm text-[#d6deea] hover:text-[#ffb000] lg:text-base">
                   My Rentals
+                </Link>
+              )}
+              {isOwner && (
+                <Link href="/owner-dashboard" className="text-sm text-[#d6deea] hover:text-[#ffb000] lg:text-base">
+                  Owner Dashboard
                 </Link>
               )}
               <button
