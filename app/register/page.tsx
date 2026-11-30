@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
 type RegisterResponse = {
-  token?: string;
   user?: {
     id: string;
     name: string;
@@ -48,13 +47,20 @@ export default function RegisterPage() {
         return;
       }
 
-      if (!result.token) {
-        setError('Account created, but the server did not send an access token. Please log in.');
+      // Get the JWT that protected GearGrid API routes expect.
+      const tokenResponse = await fetch(`${apiUrl}/auth/token`, {
+        method: 'GET',
+        credentials: 'include',
+      });
+      const tokenResult: { token?: string } = await tokenResponse.json();
+
+      if (!tokenResponse.ok || !tokenResult.token) {
+        setError('Account created, but GearGrid could not get your access token. Please log in.');
         setIsLoading(false);
         return;
       }
 
-      localStorage.setItem('geargridToken', result.token);
+      localStorage.setItem('geargridToken', tokenResult.token);
       if (result.user) {
         localStorage.setItem('geargridUser', JSON.stringify(result.user));
       }

@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Reveal } from '@/components/reveal';
@@ -7,6 +8,19 @@ import { HowItWorksSection } from '@/components/how-it-works';
 import { WhyGearGridSection } from '@/components/why-geargrid';
 import { CustomerReviewsSection } from '@/components/customer-reviews';
 import { HomeHighlightsSection } from '@/components/home-highlights';
+
+function FeaturedEquipmentFallback() {
+  return (
+    <section id="equipment" className="bg-[#0b1020] px-5 py-16 text-white sm:py-20 lg:px-16">
+      <div className="mx-auto max-w-[1408px]">
+        <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Featured Equipment</h2>
+        <p role="status" className="mt-4 animate-pulse text-sm text-[#a0aec4]">
+          Loading approved equipment...
+        </p>
+      </div>
+    </section>
+  );
+}
 
 export default function HomePage() {
   return (
@@ -58,7 +72,9 @@ export default function HomePage() {
       </section>
       <HomeHighlightsSection />
       <EquipmentCategoriesSection />
-      <FeaturedEquipmentSection />
+      <Suspense fallback={<FeaturedEquipmentFallback />}>
+        <FeaturedEquipmentSection />
+      </Suspense>
       <HowItWorksSection />
       <WhyGearGridSection />
       <CustomerReviewsSection />

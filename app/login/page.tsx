@@ -1,11 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 
 type LoginResponse = {
-  token?: string;
   user?: {
     id: string;
     name: string;
@@ -25,7 +23,6 @@ type AuthTokenResponse = {
 };
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -59,8 +56,8 @@ export default function LoginPage() {
         window.history.replaceState({}, '', '/login');
         setMessage('Login successful. Opening the equipment catalog...');
         window.setTimeout(() => {
-          router.push('/equipment');
-        }, 700);
+          window.location.assign('/equipment');
+        }, 250);
       } catch {
         setError('Could not connect to GearGrid. Check that the server is running.');
         setIsLoading(false);
@@ -68,7 +65,7 @@ export default function LoginPage() {
     }
 
     void finishGoogleLogin();
-  }, [router]);
+  }, []);
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -94,21 +91,29 @@ export default function LoginPage() {
         return;
       }
 
-      if (!result.token) {
-        setError('Login worked, but the server did not send an access token.');
+      // The sign-in response token is not the JWT used by our GearGrid APIs.
+      // Ask Better Auth for the JWT after the login cookie has been set.
+      const tokenResponse = await fetch(`${apiUrl}/auth/token`, {
+        method: 'GET',
+        credentials: 'include',
+      });
+      const tokenResult: AuthTokenResponse = await tokenResponse.json();
+
+      if (!tokenResponse.ok || !tokenResult.token) {
+        setError('Login worked, but GearGrid could not get your access token. Please try again.');
         setIsLoading(false);
         return;
       }
 
-      localStorage.setItem('geargridToken', result.token);
+      localStorage.setItem('geargridToken', tokenResult.token);
       if (result.user) {
         localStorage.setItem('geargridUser', JSON.stringify(result.user));
       }
 
       setMessage('Login successful. Opening the equipment catalog...');
       window.setTimeout(() => {
-        router.push('/equipment');
-      }, 700);
+        window.location.assign('/equipment');
+      }, 250);
     } catch {
       setError('Could not connect to GearGrid. Check that the server is running.');
       setIsLoading(false);

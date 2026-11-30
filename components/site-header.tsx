@@ -1,6 +1,35 @@
+'use client';
+
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
 export function SiteHeader() {
+  const pathname = usePathname();
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  useEffect(() => {
+    setIsLoggedIn(Boolean(localStorage.getItem('geargridToken')));
+  }, [pathname]);
+
+  async function handleLogout() {
+    const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
+
+    try {
+      await fetch(`${apiUrl}/auth/sign-out`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+    } catch {
+      // Clear the local login either way, even if the server is offline.
+    }
+
+    localStorage.removeItem('geargridToken');
+    localStorage.removeItem('geargridUser');
+    setIsLoggedIn(false);
+    window.location.assign('/');
+  }
+
   return (
     <header className="sticky top-0 z-50 border-b border-[#20283a] bg-[#0b1020] text-white">
       <div className="mx-auto flex max-w-[1536px] flex-wrap items-center justify-between gap-x-8 gap-y-4 px-5 py-4 lg:px-16">
@@ -38,12 +67,24 @@ export function SiteHeader() {
               <path strokeLinecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
             </svg>
           </span>
-          <Link href="/register" className="text-sm text-[#d6deea] hover:text-[#ffb000] lg:text-base">
-            Register
-          </Link>
-          <Link href="/login" className="rounded-xl bg-[#ff9d00] px-5 py-3 text-sm font-semibold text-[#111827] hover:bg-[#ffb52e] lg:text-base">
-            Login
-          </Link>
+          {isLoggedIn ? (
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="rounded-xl bg-[#ff9d00] px-5 py-3 text-sm font-semibold text-[#111827] hover:bg-[#ffb52e] lg:text-base"
+            >
+              Log out
+            </button>
+          ) : (
+            <>
+              <Link href="/register" className="text-sm text-[#d6deea] hover:text-[#ffb000] lg:text-base">
+                Register
+              </Link>
+              <Link href="/login" className="rounded-xl bg-[#ff9d00] px-5 py-3 text-sm font-semibold text-[#111827] hover:bg-[#ffb52e] lg:text-base">
+                Login
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </header>
