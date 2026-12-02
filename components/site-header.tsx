@@ -104,9 +104,14 @@ export function SiteHeader() {
                 </Link>
               )}
               {isOwner && (
-                <Link href="/owner-dashboard" className="text-sm text-[#d6deea] hover:text-[#ffb000] lg:text-base">
-                  Owner Dashboard
-                </Link>
+                <>
+                  <Link href="/owner-dashboard" className="text-sm text-[#d6deea] hover:text-[#ffb000] lg:text-base">
+                    Owner Dashboard
+                  </Link>
+                  <Link href="/owner-rentals" className="text-sm text-[#d6deea] hover:text-[#ffb000] lg:text-base">
+                    Rental Requests
+                  </Link>
+                </>
               )}
               <button
                 type="button"
