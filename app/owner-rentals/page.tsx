@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import OwnerWorkspaceLayout from '@/components/owner-workspace-layout';
 
 type OwnerRental = {
   _id: string;
@@ -94,10 +95,10 @@ export default function OwnerRentalsPage() {
   }, [router]);
 
   return (
-    <main className="min-h-[70vh] bg-[#0b1020] px-5 py-14 text-white sm:py-16 lg:px-16">
-      <section className="mx-auto max-w-[1100px]">
+    <OwnerWorkspaceLayout>
+      <section className="min-w-0">
         <p className="text-sm font-semibold text-[#ffad00]">OWNER ACCOUNT</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Rental Requests</h1>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">My Rentals</h1>
         <p className="mt-3 text-sm leading-6 text-[#a0aec4]">
           See who booked your equipment, rental dates, and payment status.
         </p>
@@ -190,6 +191,6 @@ export default function OwnerRentalsPage() {
           </div>
         )}
       </section>
-    </main>
+    </OwnerWorkspaceLayout>
   );
 }

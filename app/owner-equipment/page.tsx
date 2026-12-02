@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import OwnerEquipmentForm, { type OwnerEquipmentFormValues } from '@/components/owner-equipment-form';
+import OwnerWorkspaceLayout from '@/components/owner-workspace-layout';
 
 type OwnerEquipment = {
   _id: string;
@@ -86,6 +87,10 @@ export default function OwnerEquipmentPage() {
       if (!token) {
         router.replace('/login');
         return;
+      }
+
+      if (new URLSearchParams(window.location.search).get('add') === 'true') {
+        setShowForm(true);
       }
 
       const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
@@ -189,6 +194,9 @@ export default function OwnerEquipmentPage() {
 
       setShowForm(false);
       setEditingEquipment(null);
+      if (new URLSearchParams(window.location.search).get('add') === 'true') {
+        router.replace('/owner-equipment');
+      }
     } catch {
       setFormError('Could not connect to GearGrid. Check that the server is running.');
     } finally {
@@ -238,8 +246,8 @@ export default function OwnerEquipmentPage() {
   }
 
   return (
-    <main className="min-h-[70vh] bg-[#0b1020] px-5 py-14 text-white sm:py-16 lg:px-16">
-      <section className="mx-auto max-w-[1100px]">
+    <OwnerWorkspaceLayout activeItem={showForm && !editingEquipment ? 'Add Equipment' : 'My Equipment'}>
+      <section className="min-w-0">
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div>
             <p className="text-sm font-semibold text-[#ffad00]">OWNER ACCOUNT</p>
@@ -266,6 +274,9 @@ export default function OwnerEquipmentPage() {
             onCancel={() => {
               setShowForm(false);
               setEditingEquipment(null);
+              if (new URLSearchParams(window.location.search).get('add') === 'true') {
+                router.replace('/owner-equipment');
+              }
             }}
             onSubmit={saveEquipment}
           />
@@ -340,6 +351,6 @@ export default function OwnerEquipmentPage() {
           </div>
         )}
       </section>
-    </main>
+    </OwnerWorkspaceLayout>
   );
 }

@@ -1,8 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import OwnerWorkspaceLayout from '@/components/owner-workspace-layout';
 
 type MonthlyEarning = {
   month: string;
@@ -16,8 +16,17 @@ type OwnerAnalytics = {
   monthlyEarnings: MonthlyEarning[];
 };
 
+type OwnerRental = {
+  bookingStatus: string;
+};
+
 type AnalyticsResponse = {
   analytics?: OwnerAnalytics;
+  message?: string;
+};
+
+type RentalsResponse = {
+  bookings?: OwnerRental[];
   message?: string;
 };
 
@@ -37,14 +46,36 @@ function formatMonth(month: string) {
   });
 }
 
+function getChartPoints(monthlyEarnings: MonthlyEarning[]) {
+  const highestEarning = Math.max(...monthlyEarnings.map((month) => month.earnings), 0);
+
+  const points = monthlyEarnings.map((month, index) => {
+    const x = monthlyEarnings.length > 1
+      ? (index / (monthlyEarnings.length - 1)) * 100
+      : 50;
+    const y = highestEarning > 0
+      ? 88 - (month.earnings / highestEarning) * 72
+      : 88;
+
+    return `${x},${y}`;
+  });
+
+  return {
+    highestEarning,
+    linePath: points.length ? `M ${points.join(' L ')}` : '',
+    areaPath: points.length ? `M 0 100 L ${points.join(' L ')} L 100 100 Z` : '',
+  };
+}
+
 export default function OwnerDashboardPage() {
   const router = useRouter();
   const [analytics, setAnalytics] = useState<OwnerAnalytics | null>(null);
+  const [activeRentals, setActiveRentals] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    async function loadAnalytics() {
+    async function loadDashboard() {
       const token = localStorage.getItem('geargridToken');
 
       if (!token) {
@@ -55,26 +86,45 @@ export default function OwnerDashboardPage() {
       const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
 
       try {
-        const response = await fetch(`${apiUrl}/bookings/owner-analytics`, {
-          headers: { Authorization: `Bearer ${token}` },
-          cache: 'no-store',
-        });
-        const result: AnalyticsResponse = await response.json();
+        const [analyticsResponse, rentalsResponse] = await Promise.all([
+          fetch(`${apiUrl}/bookings/owner-analytics`, {
+            headers: { Authorization: `Bearer ${token}` },
+            cache: 'no-store',
+          }),
+          fetch(`${apiUrl}/bookings/owner-rentals`, {
+            headers: { Authorization: `Bearer ${token}` },
+            cache: 'no-store',
+          }),
+        ]);
 
-        if (response.status === 401) {
+        const analyticsResult: AnalyticsResponse = await analyticsResponse.json();
+        const rentalsResult: RentalsResponse = await rentalsResponse.json();
+
+        if (analyticsResponse.status === 401 || rentalsResponse.status === 401) {
           localStorage.removeItem('geargridToken');
           localStorage.removeItem('geargridUser');
           router.replace('/login');
           return;
         }
 
-        if (!response.ok || !result.analytics) {
-          setError(result.message || 'Could not load owner analytics. Check that your account has the Owner role.');
+        if (!analyticsResponse.ok || !analyticsResult.analytics) {
+          setError(analyticsResult.message || 'Could not load your owner dashboard. Check that your account has the Owner role.');
           setIsLoading(false);
           return;
         }
 
-        setAnalytics(result.analytics);
+        if (!rentalsResponse.ok) {
+          setError(rentalsResult.message || 'Could not load your rental totals.');
+          setIsLoading(false);
+          return;
+        }
+
+        const activeBookingCount = (rentalsResult.bookings || []).filter((booking) => (
+          booking.bookingStatus === 'Confirmed' || booking.bookingStatus === 'Ongoing'
+        )).length;
+
+        setAnalytics(analyticsResult.analytics);
+        setActiveRentals(activeBookingCount);
         setIsLoading(false);
       } catch {
         setError('Could not connect to GearGrid. Check that the server is running.');
@@ -82,89 +132,90 @@ export default function OwnerDashboardPage() {
       }
     }
 
-    void loadAnalytics();
+    void loadDashboard();
   }, [router]);
+
+  const monthlyEarnings = analytics?.monthlyEarnings || [];
+  const chart = getChartPoints(monthlyEarnings);
 
   const summaryCards = analytics
     ? [
-        { label: 'Listed equipment', value: analytics.totalListedEquipment },
-        { label: 'Completed rentals', value: analytics.completedRentals },
-        { label: 'Total earnings', value: formatPrice(analytics.totalEarnings) },
+        { label: 'Total Listed Gear', value: analytics.totalListedEquipment, color: 'text-white' },
+        { label: 'Active Rentals', value: activeRentals, color: 'text-[#ffad00]' },
+        { label: 'Completed Rentals', value: analytics.completedRentals, color: 'text-white' },
+        { label: 'Total Earnings', value: formatPrice(analytics.totalEarnings), color: 'text-emerald-400' },
       ]
     : [];
 
-  const highestEarning = analytics
-    ? Math.max(...analytics.monthlyEarnings.map((month) => month.earnings), 0)
-    : 0;
-
   return (
-    <main className="min-h-[70vh] bg-[#0b1020] px-5 py-14 text-white sm:py-16 lg:px-16">
-      <section className="mx-auto max-w-[1100px]">
-        <p className="text-sm font-semibold text-[#ffad00]">OWNER ACCOUNT</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Owner Dashboard</h1>
-        <p className="mt-3 text-sm leading-6 text-[#a0aec4]">
-          See your equipment totals, completed rentals, and earnings.
-        </p>
-        <Link
-          href="/owner-equipment"
-          className="mt-5 inline-block rounded-lg border border-[#34425a] px-5 py-3 text-sm font-semibold text-white transition-colors hover:border-[#ffad00] hover:text-[#ffcf70]"
-        >
-          View my equipment
-        </Link>
+    <OwnerWorkspaceLayout>
+        <div className="min-w-0">
+          <div className="mb-7">
+            <p className="text-sm font-semibold text-[#ffad00]">OWNER ACCOUNT</p>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Analytics Overview</h1>
+            <p className="mt-3 text-sm leading-6 text-[#a0aec4]">
+              Keep track of your listed equipment, rentals, and earnings.
+            </p>
+          </div>
 
-        {isLoading && (
-          <p className="mt-8 rounded-xl border border-[#202c42] bg-[#111a2e] p-5 text-[#a0aec4]">
-            Loading your dashboard...
-          </p>
-        )}
+          {isLoading && (
+            <p className="rounded-xl border border-[#202c42] bg-[#111a2e] p-5 text-[#a0aec4]">
+              Loading your dashboard...
+            </p>
+          )}
 
-        {error && (
-          <p role="alert" className="mt-8 rounded-xl border border-red-500/40 bg-[#251522] p-5 text-red-200">
-            {error}
-          </p>
-        )}
+          {error && (
+            <p role="alert" className="rounded-xl border border-red-500/40 bg-[#251522] p-5 text-red-200">
+              {error}
+            </p>
+          )}
 
-        {!isLoading && !error && analytics && (
-          <>
-            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {summaryCards.map((card) => (
-                <article key={card.label} className="rounded-xl border border-[#202c42] bg-[#111a2e] p-5 sm:p-6">
-                  <p className="text-sm text-[#a0aec4]">{card.label}</p>
-                  <p className="mt-3 text-2xl font-bold text-white">{card.value}</p>
-                </article>
-              ))}
-            </div>
-
-            <section className="mt-8 rounded-xl border border-[#202c42] bg-[#111a2e] p-5 sm:p-6">
-              <h2 className="text-xl font-semibold">Monthly earnings</h2>
-              <p className="mt-2 text-sm text-[#a0aec4]">Earnings from paid rentals over the last 12 months.</p>
-
-              <div className="mt-6 space-y-4">
-                {analytics.monthlyEarnings.map((month) => {
-                  const barWidth = highestEarning > 0
-                    ? (month.earnings / highestEarning) * 100
-                    : 0;
-
-                  return (
-                    <div key={month.month}>
-                      <div className="mb-2 flex items-center justify-between gap-4 text-sm">
-                        <span className="text-[#c7cfdd]">{formatMonth(month.month)}</span>
-                        <span className="font-medium text-white">{formatPrice(month.earnings)}</span>
-                      </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-[#202c42]">
-                        <div
-                          className="h-full rounded-full bg-[#ff9d00]"
-                          style={{ width: `${barWidth}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
+          {!isLoading && !error && analytics && (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+                {summaryCards.map((card) => (
+                  <article key={card.label} className="rounded-2xl border border-[#202c42] bg-[#111a2e] p-5 sm:p-6">
+                    <p className="text-sm text-[#a0aec4]">{card.label}</p>
+                    <p className={`mt-3 text-2xl font-bold sm:text-3xl ${card.color}`}>{card.value}</p>
+                  </article>
+                ))}
               </div>
-            </section>
-          </>
-        )}
-      </section>
-    </main>
+
+              <section className="mt-6 rounded-2xl border border-[#202c42] bg-[#111a2e] p-5 sm:p-7">
+                <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+                  <div>
+                    <h2 className="text-xl font-semibold">Monthly Fleet Earnings (BDT)</h2>
+                    <p className="mt-2 text-sm text-[#a0aec4]">Paid rental earnings across the last 12 months.</p>
+                  </div>
+                  <p className="text-sm text-[#a0aec4]">Highest month: {formatPrice(chart.highestEarning)}</p>
+                </div>
+
+                <div className="mt-7 grid grid-cols-[auto_1fr] gap-3">
+                  <div className="flex h-56 flex-col justify-between pb-2 text-xs text-[#8391a8] sm:h-72">
+                    <span>{formatPrice(chart.highestEarning)}</span>
+                    <span>{formatPrice(chart.highestEarning / 2)}</span>
+                    <span>{formatPrice(0)}</span>
+                  </div>
+                  <div className="min-w-0">
+                    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-56 w-full overflow-visible sm:h-72" role="img" aria-label="Monthly earnings chart">
+                      <line x1="0" y1="16" x2="100" y2="16" stroke="#26334b" strokeDasharray="1 2" />
+                      <line x1="0" y1="52" x2="100" y2="52" stroke="#26334b" strokeDasharray="1 2" />
+                      <line x1="0" y1="88" x2="100" y2="88" stroke="#26334b" strokeDasharray="1 2" />
+                      <path d={chart.areaPath} fill="#ffad00" fillOpacity="0.14" />
+                      <path d={chart.linePath} fill="none" stroke="#ffad00" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+                    </svg>
+
+                    <div className="mt-3 grid grid-cols-6 gap-y-2 text-center text-[10px] text-[#8391a8] sm:grid-cols-12 sm:text-xs">
+                      {monthlyEarnings.map((month) => (
+                        <span key={month.month}>{formatMonth(month.month).split(' ')[0]}</span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </>
+          )}
+        </div>
+    </OwnerWorkspaceLayout>
   );
 }

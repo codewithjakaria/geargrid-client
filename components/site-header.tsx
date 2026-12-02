@@ -9,6 +9,7 @@ export function SiteHeader() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isCustomer, setIsCustomer] = useState(false);
   const [isOwner, setIsOwner] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     const token = localStorage.getItem('geargridToken');
@@ -19,6 +20,7 @@ export function SiteHeader() {
     if (!token) {
       setIsCustomer(false);
       setIsOwner(false);
+      setIsAdmin(false);
       return;
     }
 
@@ -26,6 +28,7 @@ export function SiteHeader() {
       // Google login saves the JWT first; Google accounts use the customer role.
       setIsCustomer(true);
       setIsOwner(false);
+      setIsAdmin(false);
       return;
     }
 
@@ -33,9 +36,11 @@ export function SiteHeader() {
       const user = JSON.parse(savedUser) as { role?: string };
       setIsCustomer(!user.role || user.role.toLowerCase() === 'customer');
       setIsOwner(user.role?.toLowerCase() === 'owner');
+      setIsAdmin(user.role?.toLowerCase() === 'admin');
     } catch {
       setIsCustomer(false);
       setIsOwner(false);
+      setIsAdmin(false);
     }
   }, [pathname]);
 
@@ -56,6 +61,7 @@ export function SiteHeader() {
     setIsLoggedIn(false);
     setIsCustomer(false);
     setIsOwner(false);
+    setIsAdmin(false);
     window.location.assign('/');
   }
 
@@ -87,6 +93,14 @@ export function SiteHeader() {
           <Link href="/#contact" className="transition-colors hover:text-[#ffb000]">
             Contact Us
           </Link>
+          {isAdmin && (
+            <Link
+              href="/admin-dashboard"
+              className={pathname.startsWith('/admin-dashboard') ? 'border-b-2 border-[#ff9d00] py-2 text-[#ffb000]' : 'transition-colors hover:text-[#ffb000]'}
+            >
+              Admin Dashboard
+            </Link>
+          )}
         </nav>
 
         <div className="ml-auto flex items-center gap-4 md:ml-0 md:gap-6">
