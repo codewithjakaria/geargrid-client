@@ -2,59 +2,37 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-
-type MonthlyBooking = {
-  month: string;
-  bookings: number;
-};
-
-type AdminAnalytics = {
-  totalUsers: number;
-  totalEquipment: number;
-  totalBookings: number;
-  pendingApprovals: number;
-  completedRentals: number;
-  totalRevenue: number;
-  monthlyBookingStats: MonthlyBooking[];
-};
+import AdminAnalyticsSection, { type AdminAnalytics } from '@/components/admin-analytics-section';
+import AdminEquipmentSection from '@/components/admin-equipment-section';
+import AdminRentalsSection from '@/components/admin-rentals-section';
+import AdminUsersSection from '@/components/admin-users-section';
+import AdminWorkspaceLayout, { type AdminSection } from '@/components/admin-workspace-layout';
+import ProfileSettingsForm from '@/components/profile-settings-form';
 
 type AnalyticsResponse = {
   analytics?: AdminAnalytics;
   message?: string;
 };
 
-function formatPrice(amount: number) {
-  return new Intl.NumberFormat('en-BD', {
-    style: 'currency',
-    currency: 'BDT',
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
-
-function formatMonth(month: string) {
-  return new Date(`${month}-01T00:00:00.000Z`).toLocaleDateString('en-BD', {
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
-}
-
 export default function AdminDashboardPage() {
   const router = useRouter();
+  const [activeSection, setActiveSection] = useState<AdminSection>('Platform Analytics');
   const [analytics, setAnalytics] = useState<AdminAnalytics | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [reloadNumber, setReloadNumber] = useState(0);
 
   useEffect(() => {
     async function loadAnalytics() {
       const token = localStorage.getItem('geargridToken');
-
       if (!token) {
         router.replace('/login');
         return;
       }
 
       const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
+      setIsLoading(true);
+      setError('');
 
       try {
         const response = await fetch(`${apiUrl}/admin/analytics`, {
@@ -69,14 +47,12 @@ export default function AdminDashboardPage() {
           router.replace('/login');
           return;
         }
-
         if (response.status === 403) {
           router.replace('/');
           return;
         }
-
         if (!response.ok || !result.analytics) {
-          setError(result.message || 'Could not load admin analytics. Check that your account has the Admin role.');
+          setError(result.message || 'Could not load admin analytics.');
           setIsLoading(false);
           return;
         }
@@ -90,82 +66,34 @@ export default function AdminDashboardPage() {
     }
 
     void loadAnalytics();
-  }, [router]);
+  }, [reloadNumber, router]);
 
-  const summaryCards = analytics
-    ? [
-        { label: 'Total users', value: analytics.totalUsers },
-        { label: 'Total equipment', value: analytics.totalEquipment },
-        { label: 'Total bookings', value: analytics.totalBookings },
-        { label: 'Pending approvals', value: analytics.pendingApprovals },
-        { label: 'Completed rentals', value: analytics.completedRentals },
-        { label: 'Total revenue', value: formatPrice(analytics.totalRevenue) },
-      ]
-    : [];
+  function changeSection(section: AdminSection) {
+    setActiveSection(section);
+    if (section === 'Platform Analytics') {
+      setIsLoading(true);
+      setReloadNumber((currentNumber) => currentNumber + 1);
+    }
+  }
 
-  const highestBookingCount = analytics
-    ? Math.max(...analytics.monthlyBookingStats.map((month) => month.bookings), 0)
-    : 0;
+  function renderSection() {
+    if (isLoading) {
+      return <p className="rounded-xl border border-[#202c42] bg-[#111a2e] p-5 text-[#a0aec4]">Loading admin dashboard...</p>;
+    }
+    if (error) {
+      return <p role="alert" className="rounded-xl border border-red-500/40 bg-[#251522] p-5 text-red-200">{error}</p>;
+    }
+
+    if (activeSection === 'Platform Analytics' && analytics) return <AdminAnalyticsSection analytics={analytics} />;
+    if (activeSection === 'All Users') return <AdminUsersSection />;
+    if (activeSection === 'All Equipment') return <AdminEquipmentSection />;
+    if (activeSection === 'All Rentals') return <AdminRentalsSection />;
+    return <ProfileSettingsForm />;
+  }
 
   return (
-    <main className="min-h-[70vh] bg-[#0b1020] px-5 py-14 text-white sm:py-16 lg:px-16">
-      <section className="mx-auto max-w-[1100px]">
-        <p className="text-sm font-semibold text-[#ffad00]">ADMIN ACCOUNT</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Admin Dashboard</h1>
-        <p className="mt-3 text-sm leading-6 text-[#a0aec4]">
-          See GearGrid users, equipment, bookings, and revenue at a glance.
-        </p>
-
-        {isLoading && (
-          <p className="mt-8 rounded-xl border border-[#202c42] bg-[#111a2e] p-5 text-[#a0aec4]">
-            Loading admin analytics...
-          </p>
-        )}
-
-        {error && (
-          <p role="alert" className="mt-8 rounded-xl border border-red-500/40 bg-[#251522] p-5 text-red-200">
-            {error}
-          </p>
-        )}
-
-        {!isLoading && !error && analytics && (
-          <>
-            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {summaryCards.map((card) => (
-                <article key={card.label} className="rounded-xl border border-[#202c42] bg-[#111a2e] p-5 sm:p-6">
-                  <p className="text-sm text-[#a0aec4]">{card.label}</p>
-                  <p className="mt-3 text-2xl font-bold text-white">{card.value}</p>
-                </article>
-              ))}
-            </div>
-
-            <section className="mt-8 rounded-xl border border-[#202c42] bg-[#111a2e] p-5 sm:p-6">
-              <h2 className="text-xl font-semibold">Monthly bookings</h2>
-              <p className="mt-2 text-sm text-[#a0aec4]">Bookings created over the last 12 months.</p>
-
-              <div className="mt-6 space-y-4">
-                {analytics.monthlyBookingStats.map((month) => {
-                  const barWidth = highestBookingCount > 0
-                    ? (month.bookings / highestBookingCount) * 100
-                    : 0;
-
-                  return (
-                    <div key={month.month}>
-                      <div className="mb-2 flex items-center justify-between gap-4 text-sm">
-                        <span className="text-[#c7cfdd]">{formatMonth(month.month)}</span>
-                        <span className="font-medium text-white">{month.bookings}</span>
-                      </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-[#202c42]">
-                        <div className="h-full rounded-full bg-[#ff9d00]" style={{ width: `${barWidth}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          </>
-        )}
-      </section>
-    </main>
+    <AdminWorkspaceLayout activeSection={activeSection} onSectionChange={changeSection}>
+      {renderSection()}
+    </AdminWorkspaceLayout>
   );
 }
