@@ -185,15 +185,16 @@ export function SiteHeader() {
               <Link
                 key={item.id}
                 href={item.href}
+                data-active={isSelected ? 'true' : 'false'}
                 onClick={() => setActiveTab(item.id)}
-                className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition-all ${
+                className={`rounded-lg px-3.5 py-1.5 text-sm transition-all ${
                   isSelected
                     ? isLight
-                      ? 'bg-slate-900 font-semibold text-white shadow-xs'
-                      : 'bg-[#ffad00] font-semibold text-[#070c17] shadow-xs'
+                      ? '!bg-[#0f172a] font-semibold !text-white shadow-xs'
+                      : '!bg-[#ffad00] font-semibold !text-[#070c17] shadow-xs'
                     : isLight
-                      ? 'text-slate-600 hover:bg-white hover:text-slate-900'
-                      : 'text-[#9aa8be] hover:bg-[#131e35] hover:text-white'
+                      ? 'font-medium text-slate-600 hover:bg-white hover:text-slate-900'
+                      : 'font-medium text-[#9aa8be] hover:bg-[#131e35] hover:text-white'
                 }`}
               >
                 {item.label}
@@ -340,10 +341,11 @@ export function SiteHeader() {
             <Link
               key={item.id}
               href={item.href}
+              data-active={isSelected ? 'true' : 'false'}
               onClick={() => setActiveTab(item.id)}
               className={`shrink-0 rounded-lg px-3 py-1.5 transition ${
                 isSelected
-                  ? 'bg-[#ffad00] font-semibold text-[#070c17]'
+                  ? '!bg-[#ffad00] font-semibold !text-[#070c17]'
                   : isLight
                     ? 'hover:bg-slate-200/70 hover:text-slate-900'
                     : 'hover:bg-[#131e35] hover:text-white'

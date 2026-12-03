@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #060b16;
+  --foreground: #f8fafc;
 }
 
 @theme inline {
@@ -12,15 +12,114 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Light theme mode */
+html[data-theme="light"] {
+  --background: #f4f7fb;
+  --foreground: #0f172a;
+  color-scheme: light;
+}
+
+html[data-theme="light"] body {
+  background-color: #f4f7fb;
+  color: #0f172a;
+}
+
+/* Main page & section backgrounds */
+html[data-theme="light"] main,
+html[data-theme="light"] [class*="bg-[#060b16]"],
+html[data-theme="light"] [class*="bg-[#0b1020]"],
+html[data-theme="light"] [class*="bg-[#080e1c]"],
+html[data-theme="light"] [class*="bg-[#080e1b]"] {
+  background-color: #f4f7fb;
+  color: #0f172a;
+}
+
+/* Cards, header, footer & panels */
+html[data-theme="light"] [class*="bg-[#070c17]"],
+html[data-theme="light"] [class*="bg-[#070d1a]"],
+html[data-theme="light"] [class*="bg-[#0b1221]"],
+html[data-theme="light"] [class*="bg-[#0b1223]"],
+html[data-theme="light"] [class*="bg-[#0d1526]"],
+html[data-theme="light"] [class*="bg-[#111a2e]"] {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+/* Secondary outline buttons like "How GearGrid Works" */
+html[data-theme="light"] a[href*="#how-it-works"],
+html[data-theme="light"] [class*="bg-[#151f34]"] {
+  background-color: #ffffff;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+/* Inputs & form controls */
+html[data-theme="light"] input,
+html[data-theme="light"] textarea,
+html[data-theme="light"] select {
+  background-color: #ffffff;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+/* Borders */
+html[data-theme="light"] [class*="border-[#141c2c]"],
+html[data-theme="light"] [class*="border-[#151f33]"],
+html[data-theme="light"] [class*="border-[#172136]"],
+html[data-theme="light"] [class*="border-[#192234]"],
+html[data-theme="light"] [class*="border-[#1a2438]"],
+html[data-theme="light"] [class*="border-[#1d283e]"],
+html[data-theme="light"] [class*="border-[#202c42]"],
+html[data-theme="light"] [class*="border-[#233049]"],
+html[data-theme="light"] [class*="border-[#24324c]"],
+html[data-theme="light"] [class*="border-[#34425a]"] {
+  border-color: #dbe3ef;
+}
+
+/* Text colors in light mode (excluding images & dark pills) */
+html[data-theme="light"] h1,
+html[data-theme="light"] h2,
+html[data-theme="light"] h3,
+html[data-theme="light"] h4,
+html[data-theme="light"] [class*="text-white"]:not([role="img"] *):not(a[href*="/equipment/"] *) {
+  color: #0f172a;
+}
+
+html[data-theme="light"] [class*="text-[#a0aec4]"],
+html[data-theme="light"] [class*="text-[#9aa9c0]"],
+html[data-theme="light"] [class*="text-[#9aa8be]"],
+html[data-theme="light"] [class*="text-[#8b9ab2]"],
+html[data-theme="light"] [class*="text-[#8391a8]"],
+html[data-theme="light"] [class*="text-[#7c8ba4]"],
+html[data-theme="light"] [class*="text-[#c7cfdd]"],
+html[data-theme="light"] [class*="text-[#cbd5e1]"],
+html[data-theme="light"] [class*="text-[#d6deea]"] {
+  color: #475569;
+}
+
+/* Active dark pill in light navbar keeps crisp white text */
+html[data-theme="light"] nav a.bg-slate-900 {
+  background-color: #0f172a;
+  color: #ffffff;
+}
+
+/* Banner image caption stays crisp over dark gradient */
+html[data-theme="light"] a[href*="/equipment/"] span {
+  color: #ffffff;
+}
+
+html[data-theme="light"] a[href*="/equipment/"] span[class*="text-[#ffca3a]"] {
+  color: #ffca3a;
+}
+
+/* Gold primary buttons */
+html[data-theme="light"] [class*="bg-[#ff9d00]"],
+html[data-theme="light"] [class*="bg-[#ffad00]"] {
+  color: #0f172a;
 }
