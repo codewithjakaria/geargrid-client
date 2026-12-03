@@ -1,8 +1,10 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import OwnerEquipmentForm, { type OwnerEquipmentFormValues } from '@/components/owner-equipment-form';
+import OwnerEquipmentForm, {
+  type OwnerEquipmentFormValues,
+} from '@/components/owner-equipment-form';
 import OwnerWorkspaceLayout from '@/components/owner-workspace-layout';
 
 type OwnerEquipment = {
@@ -69,16 +71,130 @@ function formatPrice(price: number) {
   }).format(price);
 }
 
+function getStatusStyle(status: string) {
+  const value = status.toLowerCase();
+
+  if (value.includes('available') || value.includes('active')) {
+    return 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300';
+  }
+  if (value.includes('rent') || value.includes('book')) {
+    return 'border-sky-400/30 bg-sky-400/10 text-sky-300';
+  }
+  return 'border-[#ffad00]/30 bg-[#ffad00]/10 text-[#ffcf70]';
+}
+
+function Icon({
+  name,
+}: {
+  name: 'plus' | 'pin' | 'edit' | 'trash' | 'box' | 'image';
+}) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="h-4 w-4 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      aria-hidden="true"
+    >
+      {name === 'plus' && <path strokeLinecap="round" d="M12 5v14M5 12h14" />}
+      {name === 'pin' && (
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"
+        />
+      )}
+      {name === 'edit' && (
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="m4 20 4-1 11-11a2.1 2.1 0 0 0-3-3L5 16l-1 4Z"
+        />
+      )}
+      {name === 'trash' && (
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"
+        />
+      )}
+      {name === 'box' && (
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="m4 8 8-4 8 4-8 4-8-4Zm0 0v8l8 4 8-4V8m-8 4v8"
+        />
+      )}
+      {name === 'image' && (
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.5h.01"
+        />
+      )}
+    </svg>
+  );
+}
+
+function SkeletonList() {
+  return (
+    <div className="mt-8 space-y-4 animate-pulse">
+      {[0, 1, 2].map(item => (
+        <div
+          key={item}
+          className="grid overflow-hidden rounded-2xl border border-[#202c42] bg-[#111a2e] sm:grid-cols-[220px_1fr]"
+        >
+          <div className="h-44 bg-[#16213a]" />
+          <div className="space-y-4 p-6">
+            <div className="h-4 w-1/4 rounded bg-[#1b2842]" />
+            <div className="h-6 w-1/2 rounded bg-[#1b2842]" />
+            <div className="h-4 w-1/3 rounded bg-[#1b2842]" />
+            <div className="h-10 w-1/2 rounded bg-[#1b2842]" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function OwnerEquipmentPage() {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const isAddQuery = searchParams.get('add') === 'true';
+
   const [equipment, setEquipment] = useState<OwnerEquipment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [showForm, setShowForm] = useState(false);
-  const [editingEquipment, setEditingEquipment] = useState<OwnerEquipment | null>(null);
+  const [editingEquipment, setEditingEquipment] =
+    useState<OwnerEquipment | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [deletingId, setDeletingId] = useState('');
+
+  useEffect(() => {
+    setEditingEquipment(null);
+    setFormError('');
+    setShowForm(isAddQuery);
+  }, [pathname, isAddQuery]);
+
+  useEffect(() => {
+    function handleOpenList() {
+      setEditingEquipment(null);
+      setFormError('');
+      setShowForm(false);
+    }
+
+    window.addEventListener('geargrid-open-equipment-list', handleOpenList);
+    return () => {
+      window.removeEventListener(
+        'geargrid-open-equipment-list',
+        handleOpenList,
+      );
+    };
+  }, []);
 
   useEffect(() => {
     async function loadEquipment() {
@@ -89,11 +205,9 @@ export default function OwnerEquipmentPage() {
         return;
       }
 
-      if (new URLSearchParams(window.location.search).get('add') === 'true') {
-        setShowForm(true);
-      }
-
-      const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
+      const apiUrl = (
+        process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
+      ).replace(/\/$/, '');
 
       try {
         const response = await fetch(`${apiUrl}/equipment/owner/mine`, {
@@ -119,7 +233,9 @@ export default function OwnerEquipmentPage() {
         setEquipment(result);
         setIsLoading(false);
       } catch {
-        setError('Could not connect to GearGrid. Check that the server is running.');
+        setError(
+          'Could not connect to GearGrid. Check that the server is running.',
+        );
         setIsLoading(false);
       }
     }
@@ -147,7 +263,9 @@ export default function OwnerEquipmentPage() {
       return;
     }
 
-    const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
+    const apiUrl = (
+      process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
+    ).replace(/\/$/, '');
     const equipmentData = {
       ...values,
       rentalPrice: Number(values.rentalPrice),
@@ -180,32 +298,45 @@ export default function OwnerEquipmentPage() {
       }
 
       if (!response.ok) {
-        setFormError(result.message || 'Could not save equipment. Please check the information.');
+        setFormError(
+          result.message ||
+            'Could not save equipment. Please check the information.',
+        );
         return;
       }
 
+      const newEquipment = result.equipment;
+
       if (editingEquipment) {
-        setEquipment((items) => items.map((item) => (
-          item._id === editingEquipment._id ? { ...item, ...equipmentData } : item
-        )));
-      } else if (result.equipment) {
-        setEquipment((items) => [result.equipment, ...items]);
+        setEquipment(items =>
+          items.map(item =>
+            item._id === editingEquipment._id
+              ? { ...item, ...equipmentData, ...(newEquipment || {}) }
+              : item,
+          ),
+        );
+      } else if (newEquipment) {
+        setEquipment(items => [newEquipment, ...items]);
       }
 
       setShowForm(false);
       setEditingEquipment(null);
-      if (new URLSearchParams(window.location.search).get('add') === 'true') {
+      if (isAddQuery) {
         router.replace('/owner-equipment');
       }
     } catch {
-      setFormError('Could not connect to GearGrid. Check that the server is running.');
+      setFormError(
+        'Could not connect to GearGrid. Check that the server is running.',
+      );
     } finally {
       setIsSaving(false);
     }
   }
 
   async function deleteEquipment(item: OwnerEquipment) {
-    const shouldDelete = window.confirm(`Delete ${item.name}? This cannot be undone.`);
+    const shouldDelete = window.confirm(
+      `Delete ${item.name}? This cannot be undone.`,
+    );
     if (!shouldDelete) return;
 
     const token = localStorage.getItem('geargridToken');
@@ -214,7 +345,9 @@ export default function OwnerEquipmentPage() {
       return;
     }
 
-    const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
+    const apiUrl = (
+      process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
+    ).replace(/\/$/, '');
     setError('');
     setDeletingId(item._id);
 
@@ -237,44 +370,97 @@ export default function OwnerEquipmentPage() {
         return;
       }
 
-      setEquipment((items) => items.filter((savedItem) => savedItem._id !== item._id));
+      setEquipment(items =>
+        items.filter(savedItem => savedItem._id !== item._id),
+      );
     } catch {
-      setError('Could not connect to GearGrid. Check that the server is running.');
+      setError(
+        'Could not connect to GearGrid. Check that the server is running.',
+      );
     } finally {
       setDeletingId('');
     }
   }
 
+  const totalUnits = equipment.reduce(
+    (sum, item) => sum + (Number(item.availableQuantity) || 0),
+    0,
+  );
+
   return (
-    <OwnerWorkspaceLayout activeItem={showForm && !editingEquipment ? 'Add Equipment' : 'My Equipment'}>
+    <OwnerWorkspaceLayout
+      activeItem={
+        showForm && !editingEquipment ? 'Add Equipment' : 'My Equipment'
+      }
+    >
       <section className="min-w-0">
+        {/* Header */}
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div>
-            <p className="text-sm font-semibold text-[#ffad00]">OWNER ACCOUNT</p>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">My Equipment</h1>
-            <p className="mt-3 text-sm leading-6 text-[#a0aec4]">
-              Add a listing, update its details, or remove equipment you no longer rent.
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#ffad00]/30 bg-[#ffad00]/10 px-3 py-1 text-xs font-semibold tracking-wider text-[#ffad00]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#ffad00]" />
+              OWNER ACCOUNT
+            </span>
+            <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
+              My Equipment
+            </h1>
+            <p className="mt-3 max-w-xl text-sm leading-6 text-[#a0aec4]">
+              Add a listing, update its details, or remove equipment you no
+              longer rent.
             </p>
           </div>
 
           {!showForm && (
-            <button onClick={openAddForm} className="w-fit rounded-lg bg-[#ffad00] px-5 py-3 font-semibold text-[#101522] transition hover:bg-[#ffc247]">
+            <button
+              onClick={openAddForm}
+              className="inline-flex w-fit items-center gap-2 rounded-xl bg-gradient-to-r from-[#ffc83d] to-[#ffad00] px-5 py-3 text-sm font-semibold text-[#101522] shadow-lg shadow-[#ffad00]/20 transition duration-200 hover:-translate-y-0.5 hover:shadow-[#ffad00]/40"
+            >
+              <Icon name="plus" />
               Add Equipment
             </button>
           )}
         </div>
 
+        {/* Quick stats */}
+        {!isLoading && !error && equipment.length > 0 && !showForm && (
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <div className="relative overflow-hidden rounded-2xl border border-[#202c42] bg-[#111a2e] p-4">
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#ffad00]/15 to-transparent opacity-70" />
+              <p className="relative text-xs font-semibold uppercase tracking-wider text-[#8391a8]">
+                Total Listings
+              </p>
+              <p className="relative mt-2 text-2xl font-bold text-[#ffad00]">
+                {equipment.length}
+              </p>
+            </div>
+            <div className="relative overflow-hidden rounded-2xl border border-[#202c42] bg-[#111a2e] p-4">
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-emerald-400/15 to-transparent opacity-70" />
+              <p className="relative text-xs font-semibold uppercase tracking-wider text-[#8391a8]">
+                Units Available
+              </p>
+              <p className="relative mt-2 text-2xl font-bold text-emerald-400">
+                {totalUnits}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Form */}
         {showForm && (
           <OwnerEquipmentForm
             key={editingEquipment?._id || 'new-equipment'}
-            initialValues={editingEquipment ? makeEditForm(editingEquipment) : makeEmptyForm()}
+            initialValues={
+              editingEquipment
+                ? makeEditForm(editingEquipment)
+                : makeEmptyForm()
+            }
             isSaving={isSaving}
             submitLabel={editingEquipment ? 'Save Changes' : 'Add Equipment'}
             errorMessage={formError}
             onCancel={() => {
               setShowForm(false);
               setEditingEquipment(null);
-              if (new URLSearchParams(window.location.search).get('add') === 'true') {
+              if (isAddQuery) {
                 router.replace('/owner-equipment');
               }
             }}
@@ -283,65 +469,153 @@ export default function OwnerEquipmentPage() {
         )}
 
         {error && (
-          <p role="alert" className="mt-8 rounded-xl border border-red-500/40 bg-[#251522] p-5 text-red-200">
+          <p
+            role="alert"
+            className="mt-8 rounded-xl border border-red-500/40 bg-[#251522] p-5 text-red-200"
+          >
             {error}
           </p>
         )}
 
-        {isLoading && (
-          <p className="mt-8 rounded-xl border border-[#202c42] bg-[#111a2e] p-5 text-[#a0aec4]">
-            Loading your equipment...
-          </p>
-        )}
+        {isLoading && !showForm && <SkeletonList />}
 
-        {!isLoading && !error && equipment.length === 0 && (
-          <div className="mt-8 rounded-xl border border-[#202c42] bg-[#111a2e] p-6">
-            <h2 className="text-lg font-semibold">No equipment listed yet</h2>
-            <p className="mt-2 text-sm text-[#a0aec4]">
+        {/* Empty state */}
+        {!isLoading && !error && equipment.length === 0 && !showForm && (
+          <div className="mt-8 flex flex-col items-center rounded-2xl border border-dashed border-[#2a3852] bg-[#111a2e] px-6 py-14 text-center">
+            <span className="grid h-16 w-16 place-items-center rounded-2xl bg-[#ffad00]/10 text-[#ffad00]">
+              <svg
+                viewBox="0 0 24 24"
+                className="h-8 w-8"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="m4 8 8-4 8 4-8 4-8-4Zm0 0v8l8 4 8-4V8m-8 4v8"
+                />
+              </svg>
+            </span>
+            <h2 className="mt-5 text-lg font-semibold">
+              No equipment listed yet
+            </h2>
+            <p className="mt-2 max-w-sm text-sm leading-6 text-[#a0aec4]">
               Add your first listing and it will appear here for you to manage.
             </p>
+            <button
+              onClick={openAddForm}
+              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#ffad00] px-5 py-3 text-sm font-semibold text-[#101522] transition hover:bg-[#ffc247]"
+            >
+              <Icon name="plus" />
+              Add your first equipment
+            </button>
           </div>
         )}
 
-        {!isLoading && equipment.length > 0 && (
-          <div className="mt-8 space-y-4">
-            {equipment.map((item) => (
-              <article key={item._id} className="grid gap-5 rounded-xl border border-[#202c42] bg-[#111a2e] p-5 sm:grid-cols-[180px_1fr] sm:p-6">
-                <div
-                  role="img"
-                  aria-label={item.name}
-                  className="min-h-36 rounded-lg bg-[#0b1223] bg-cover bg-center"
-                  style={item.image ? { backgroundImage: `url("${item.image}")` } : undefined}
-                />
-
-                <div>
-                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                    <div>
-                      <p className="text-sm font-medium text-[#ffad00]">{item.category}</p>
-                      <h2 className="mt-1 text-lg font-semibold">{item.name}</h2>
-                      <p className="mt-1 text-sm text-[#a0aec4]">{item.location}</p>
+        {/* Equipment list */}
+        {!isLoading && equipment.length > 0 && !showForm && (
+          <div className="mt-8 space-y-5">
+            {equipment.map(item => (
+              <article
+                key={item._id}
+                className="group grid overflow-hidden rounded-2xl border border-[#202c42] bg-[#111a2e] transition duration-200 hover:-translate-y-0.5 hover:border-[#ffad00]/40 hover:shadow-[0_20px_50px_-30px_rgba(255,173,0,0.35)] sm:grid-cols-[230px_1fr]"
+              >
+                {/* Image */}
+                <div className="relative min-h-48 overflow-hidden bg-[#0b1223]">
+                  {item.image ? (
+                    <div
+                      role="img"
+                      aria-label={item.name}
+                      className="absolute inset-0 bg-cover bg-center transition duration-500 group-hover:scale-105"
+                      style={{ backgroundImage: `url("${item.image}")` }}
+                    />
+                  ) : (
+                    <div className="absolute inset-0 grid place-items-center text-[#33425d]">
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="h-12 w-12"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.4"
+                        aria-hidden="true"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.5h.01"
+                        />
+                      </svg>
                     </div>
-                    <span className="w-fit rounded-full border border-[#ffad00]/40 px-3 py-1 text-sm text-[#ffcf70]">
+                  )}
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b1223]/60 to-transparent" />
+                  <span className="absolute left-3 top-3 rounded-full border border-[#ffad00]/40 bg-[#0b1223]/80 px-3 py-1 text-xs font-semibold text-[#ffcf70] backdrop-blur">
+                    {item.category}
+                  </span>
+                </div>
+
+                {/* Details */}
+                <div className="flex min-w-0 flex-col p-5 sm:p-6">
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                    <div className="min-w-0">
+                      <h2 className="truncate text-xl font-semibold">
+                        {item.name}
+                      </h2>
+                      <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-[#a0aec4]">
+                        <Icon name="pin" />
+                        {item.location}
+                      </p>
+                    </div>
+                    <span
+                      className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${getStatusStyle(item.status)}`}
+                    >
+                      <span className="h-1.5 w-1.5 rounded-full bg-current" />
                       {item.status}
                     </span>
                   </div>
 
-                  <div className="mt-5 flex flex-wrap gap-x-8 gap-y-2 border-t border-[#202c42] pt-4 text-sm">
-                    <p>
-                      <span className="text-[#8391a8]">Rate: </span>
-                      {formatPrice(item.rentalPrice)} / {item.rentalType.toLowerCase()}
-                    </p>
-                    <p>
-                      <span className="text-[#8391a8]">Available: </span>
-                      {item.availableQuantity}
-                    </p>
+                  {/* Rate and stock */}
+                  <div className="mt-5 grid grid-cols-2 gap-3">
+                    <div className="rounded-xl border border-[#202c42] bg-[#0c1424] px-4 py-3">
+                      <p className="text-[11px] uppercase tracking-wider text-[#8391a8]">
+                        Rate
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-[#ffad00]">
+                        {formatPrice(item.rentalPrice)}
+                        <span className="font-normal text-[#a0aec4]">
+                          {' '}
+                          / {item.rentalType.toLowerCase()}
+                        </span>
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-[#202c42] bg-[#0c1424] px-4 py-3">
+                      <p className="text-[11px] uppercase tracking-wider text-[#8391a8]">
+                        Available
+                      </p>
+                      <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-white">
+                        <Icon name="box" />
+                        {item.availableQuantity}{' '}
+                        {item.availableQuantity === 1 ? 'unit' : 'units'}
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="mt-5 flex flex-wrap gap-3">
-                    <button onClick={() => openEditForm(item)} className="rounded-lg border border-[#34425a] px-4 py-2 text-sm font-semibold hover:border-[#ffad00] hover:text-[#ffcf70]">
+                  {/* Actions */}
+                  <div className="mt-5 flex flex-wrap gap-3 border-t border-[#202c42] pt-4">
+                    <button
+                      onClick={() => openEditForm(item)}
+                      className="inline-flex items-center gap-2 rounded-lg border border-[#34425a] px-4 py-2 text-sm font-semibold transition hover:border-[#ffad00] hover:bg-[#ffad00]/10 hover:text-[#ffcf70]"
+                    >
+                      <Icon name="edit" />
                       Edit
                     </button>
-                    <button onClick={() => void deleteEquipment(item)} disabled={deletingId === item._id} className="rounded-lg border border-red-500/50 px-4 py-2 text-sm font-semibold text-red-200 hover:bg-red-950/50 disabled:opacity-60">
+                    <button
+                      onClick={() => void deleteEquipment(item)}
+                      disabled={deletingId === item._id}
+                      className="inline-flex items-center gap-2 rounded-lg border border-red-500/40 px-4 py-2 text-sm font-semibold text-red-200 transition hover:bg-red-950/50 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <Icon name="trash" />
                       {deletingId === item._id ? 'Deleting...' : 'Delete'}
                     </button>
                   </div>
