@@ -1,52 +1,16 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState } from 'react';
 
-type BookingEquipment = {
+type EquipmentForBooking = {
   _id: string;
   name: string;
   rentalPrice: number;
   rentalType: string;
   availableQuantity: number;
+  location?: string;
 };
-
-type BookingResult = {
-  message?: string;
-  booking?: {
-    id: string;
-    numberOfDays: number;
-    requiredQuantity: number;
-    totalAmount: number;
-  };
-};
-
-type CheckoutResult = {
-  checkoutUrl?: string;
-  message?: string;
-};
-
-type BookingModalProps = {
-  equipment: BookingEquipment;
-};
-
-const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
-
-function getLocalDateValue() {
-  const today = new Date();
-  const timezoneOffset = today.getTimezoneOffset() * 60 * 1000;
-  return new Date(today.getTime() - timezoneOffset).toISOString().slice(0, 10);
-}
-
-function getRentalDays(startDate: string, endDate: string) {
-  if (!startDate || !endDate) return 0;
-
-  const start = Date.parse(`${startDate}T00:00:00.000Z`);
-  const end = Date.parse(`${endDate}T00:00:00.000Z`);
-
-  if (end < start) return 0;
-  return Math.floor((end - start) / DAY_IN_MILLISECONDS) + 1;
-}
 
 function formatPrice(price: number) {
   return new Intl.NumberFormat('en-BD', {
@@ -56,55 +20,106 @@ function formatPrice(price: number) {
   }).format(price);
 }
 
-export function BookingModal({ equipment }: BookingModalProps) {
+function toIsoDate(date: Date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function BookingModal({
+  equipment,
+}: {
+  equipment: EquipmentForBooking;
+}) {
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [quantity, setQuantity] = useState('1');
-  const [contactNumber, setContactNumber] = useState('');
-  const [deliveryAddress, setDeliveryAddress] = useState('');
-  const [additionalNotes, setAdditionalNotes] = useState('');
-  const [booking, setBooking] = useState<BookingResult['booking'] | null>(null);
-  const [message, setMessage] = useState('');
+
+  const [startDate, setStartDate] = useState(() => toIsoDate(new Date()));
+  const [endDate, setEndDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 4);
+    return toIsoDate(d);
+  });
+
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1);
+  });
+
+  const [quantity, setQuantity] = useState(1);
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState(equipment.location || '');
+  const [notes, setNotes] = useState('');
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
-  const [isStartingPayment, setIsStartingPayment] = useState(false);
-  const [paymentError, setPaymentError] = useState('');
 
-  const rentalDays = getRentalDays(startDate, endDate);
-  let rentalUnits = rentalDays;
+  const maxQty = Math.max(equipment.availableQuantity || 1, 1);
 
-  if (equipment.rentalType === 'Weekly') {
-    rentalUnits = Math.ceil(rentalDays / 7);
-  } else if (equipment.rentalType === 'Monthly') {
-    rentalUnits = Math.ceil(rentalDays / 30);
+  const durationDays = useMemo(() => {
+    const s = new Date(startDate);
+    const e = new Date(endDate);
+    if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return 1;
+    const diff =
+      Math.ceil((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+    return Math.max(diff, 1);
+  }, [startDate, endDate]);
+
+  const billingUnits = useMemo(() => {
+    const type = (equipment.rentalType || 'Daily').toLowerCase();
+    if (type === 'weekly') return Math.ceil(durationDays / 7);
+    if (type === 'monthly') return Math.max(1, Math.ceil(durationDays / 30));
+    return durationDays;
+  }, [equipment.rentalType, durationDays]);
+
+  const totalAmount = equipment.rentalPrice * billingUnits * quantity;
+
+  const daysGrid = useMemo(() => {
+    const year = calendarMonth.getFullYear();
+    const month = calendarMonth.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+    const totalDays = new Date(year, month + 1, 0).getDate();
+
+    const list: { day: number | null; iso: string }[] = [];
+    for (let i = 0; i < firstDay; i += 1) {
+      list.push({ day: null, iso: `pad-${i}` });
+    }
+    for (let d = 1; d <= totalDays; d += 1) {
+      const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      list.push({ day: d, iso });
+    }
+    return list;
+  }, [calendarMonth]);
+
+  function handleDaySelect(iso: string) {
+    if (!startDate || (startDate && endDate && startDate !== endDate)) {
+      setStartDate(iso);
+      setEndDate(iso);
+      return;
+    }
+    if (iso < startDate) {
+      setEndDate(startDate);
+      setStartDate(iso);
+    } else {
+      setEndDate(iso);
+    }
   }
 
-  const estimatedTotal = rentalUnits * equipment.rentalPrice * Number(quantity);
-
-  function closeModal() {
-    setIsOpen(false);
-    setBooking(null);
-    setMessage('');
-    setError('');
-    setPaymentError('');
-  }
-
-  async function handleBooking(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
     const token = localStorage.getItem('geargridToken');
     if (!token) {
       router.replace('/login');
       return;
     }
 
+    setIsSubmitting(true);
     setError('');
-    setMessage('');
-    setIsSaving(true);
 
-    const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
+    const apiUrl = (
+      process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
+    ).replace(/\/$/, '');
 
     try {
       const response = await fetch(`${apiUrl}/bookings`, {
@@ -117,61 +132,14 @@ export function BookingModal({ equipment }: BookingModalProps) {
           equipmentId: equipment._id,
           rentalStartDate: startDate,
           rentalEndDate: endDate,
-          requiredQuantity: Number(quantity),
-          contactNumber,
-          deliveryAddress,
-          additionalNotes,
+          requiredQuantity: quantity,
+          contactNumber: phone,
+          deliveryAddress: address,
+          dispatchNotes: notes,
+          totalAmount,
         }),
       });
-
-      const result: BookingResult = await response.json();
-
-      if (response.status === 401) {
-        localStorage.removeItem('geargridToken');
-        router.replace('/login');
-        return;
-      }
-
-      if (!response.ok || !result.booking) {
-        setError(result.message || 'Could not create your booking. Please check the details.');
-        setIsSaving(false);
-        return;
-      }
-
-      setBooking(result.booking);
-      setMessage(result.message || 'Your booking was created.');
-      setIsSaving(false);
-    } catch {
-      setError('Could not connect to GearGrid. Check that the server is running.');
-      setIsSaving(false);
-    }
-  }
-
-  async function handlePayment() {
-    if (!booking) return;
-
-    const token = localStorage.getItem('geargridToken');
-    if (!token) {
-      router.replace('/login');
-      return;
-    }
-
-    setPaymentError('');
-    setIsStartingPayment(true);
-
-    const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
-
-    try {
-      const response = await fetch(`${apiUrl}/payments/checkout`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ bookingId: booking.id }),
-      });
-
-      const result: CheckoutResult = await response.json();
+      const result = await response.json();
 
       if (response.status === 401) {
         localStorage.removeItem('geargridToken');
@@ -179,18 +147,29 @@ export function BookingModal({ equipment }: BookingModalProps) {
         return;
       }
 
-      if (!response.ok || !result.checkoutUrl) {
-        setPaymentError(result.message || 'Could not open Stripe Checkout. Please try again.');
-        setIsStartingPayment(false);
+      if (!response.ok) {
+        setError(result?.message || 'Could not create reservation.');
+        setIsSubmitting(false);
         return;
       }
 
-      window.location.href = result.checkoutUrl;
+      const bookingId = result?.booking?._id || result?._id;
+      setIsOpen(false);
+      if (bookingId) {
+        router.push(`/payment/${bookingId}`);
+      } else {
+        router.push('/my-rentals');
+      }
     } catch {
-      setPaymentError('Could not connect to GearGrid. Check that the server is running.');
-      setIsStartingPayment(false);
+      setError('Could not connect to GearGrid server.');
+      setIsSubmitting(false);
     }
   }
+
+  const monthTitle = calendarMonth.toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+  });
 
   return (
     <>
@@ -198,167 +177,225 @@ export function BookingModal({ equipment }: BookingModalProps) {
         type="button"
         disabled={equipment.availableQuantity < 1}
         onClick={() => setIsOpen(true)}
-        className="mt-5 rounded-lg bg-[#ff9d00] px-5 py-3 text-sm font-semibold text-[#111827] transition-colors hover:bg-[#ffb52e] disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#ff9d00] px-5 py-3.5 text-sm font-bold text-[#101522] transition hover:bg-[#ffc247] disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {equipment.availableQuantity > 0 ? 'Book Now' : 'Currently unavailable'}
+        <span>Book Now</span>
       </button>
 
       {isOpen && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-black/70 p-4">
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="booking-title"
-            className="my-8 w-full max-w-xl rounded-2xl border border-[#34425a] bg-[#111a2e] p-6 text-white shadow-2xl sm:p-8"
-          >
-            <div className="flex items-start justify-between gap-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Reserve Equipment"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+        >
+          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#24324c] bg-[#0b1221] p-6 text-white shadow-2xl sm:p-7">
+            {/* Modal Header */}
+            <div className="flex items-start justify-between gap-4 border-b border-[#1a2438] pb-4">
               <div>
-                <p className="text-sm font-semibold text-[#ffad00]">RENT THIS EQUIPMENT</p>
-                <h2 id="booking-title" className="mt-2 text-2xl font-bold">{equipment.name}</h2>
+                <h2 className="text-xl font-bold text-white">
+                  Reserve Equipment
+                </h2>
+                <p className="mt-1 text-xs text-[#8b9ab2]">
+                  {equipment.name} · {formatPrice(equipment.rentalPrice)} /{' '}
+                  {equipment.rentalType}
+                </p>
               </div>
               <button
                 type="button"
-                onClick={closeModal}
-                aria-label="Close booking form"
-                className="rounded-md px-2 text-2xl leading-none text-[#a0aec4] hover:text-white"
+                aria-label="Close modal"
+                onClick={() => setIsOpen(false)}
+                className="rounded-lg border border-[#24324c] px-2.5 py-1 text-sm text-[#9aa9c0] hover:text-white"
               >
-                ×
+                ✕
               </button>
             </div>
 
-            {booking ? (
-              <div className="mt-6">
-                <p role="status" className="text-emerald-300">{message}</p>
-                <dl className="mt-5 space-y-3 rounded-xl border border-[#34425a] bg-[#0b1223] p-4 text-sm">
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-[#a0aec4]">Rental days</dt>
-                    <dd>{booking.numberOfDays}</dd>
+            <form
+              onSubmit={e => void handleSubmit(e)}
+              className="mt-5 space-y-5"
+            >
+              {/* Availability Calendar */}
+              <div className="rounded-xl border border-[#1a2438] bg-[#070d1a] p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-white">
+                      Availability Calendar
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#7c8ba4]">
+                      Select your rental start and end dates
+                    </p>
                   </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-[#a0aec4]">Quantity</dt>
-                    <dd>{booking.requiredQuantity}</dd>
+                  <div className="flex items-center gap-1.5">
+                    <span className="rounded-md border border-[#1e2a40] px-2.5 py-1 text-xs text-[#cbd5e1]">
+                      {monthTitle}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCalendarMonth(
+                          p => new Date(p.getFullYear(), p.getMonth() - 1, 1),
+                        )
+                      }
+                      className="rounded-md border border-[#1e2a40] px-2 py-1 text-xs text-[#9aa9c0] hover:text-white"
+                    >
+                      ‹
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCalendarMonth(
+                          p => new Date(p.getFullYear(), p.getMonth() + 1, 1),
+                        )
+                      }
+                      className="rounded-md border border-[#1e2a40] px-2 py-1 text-xs text-[#9aa9c0] hover:text-white"
+                    >
+                      ›
+                    </button>
                   </div>
-                  <div className="flex justify-between gap-4 border-t border-[#34425a] pt-3 font-semibold">
-                    <dt>Total amount</dt>
-                    <dd>{formatPrice(booking.totalAmount)}</dd>
-                  </div>
-                </dl>
-                <p className="mt-4 text-sm text-[#a0aec4]">
-                  Your selected dates and equipment availability were checked by GearGrid.
+                </div>
+
+                <div className="mt-3 grid grid-cols-7 gap-1.5 text-center text-[11px] text-[#7c8ba4]">
+                  {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => (
+                    <span key={d}>{d}</span>
+                  ))}
+                </div>
+
+                <div className="mt-1.5 grid grid-cols-7 gap-1.5 text-center text-xs">
+                  {daysGrid.map(cell => {
+                    if (!cell.day)
+                      return <span key={cell.iso} className="h-8" />;
+                    const active = cell.iso >= startDate && cell.iso <= endDate;
+                    return (
+                      <button
+                        key={cell.iso}
+                        type="button"
+                        onClick={() => handleDaySelect(cell.iso)}
+                        className={`h-8 rounded-md font-medium transition ${
+                          active
+                            ? 'bg-[#ffad00] font-bold text-[#0b1020]'
+                            : 'bg-[#0e1628] text-[#cbd5e1] hover:bg-[#17233d]'
+                        }`}
+                      >
+                        {cell.day}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Quantity & Contact */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="grid gap-1.5 text-xs font-medium text-[#cbd5e1]">
+                  <span>Required Quantity (Max {maxQty})</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={maxQty}
+                    value={quantity}
+                    onChange={e =>
+                      setQuantity(
+                        Math.min(
+                          Math.max(Number(e.target.value) || 1, 1),
+                          maxQty,
+                        ),
+                      )
+                    }
+                    className="rounded-xl border border-[#24324c] bg-[#070d1a] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#ffad00]"
+                  />
+                </label>
+
+                <label className="grid gap-1.5 text-xs font-medium text-[#cbd5e1]">
+                  <span>Contact Number</span>
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={e => setPhone(e.target.value)}
+                    placeholder="+880 1XXX-XXXXXX"
+                    className="rounded-xl border border-[#24324c] bg-[#070d1a] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#ffad00]"
+                  />
+                </label>
+              </div>
+
+              {/* Delivery Address */}
+              <label className="grid gap-1.5 text-xs font-medium text-[#cbd5e1]">
+                <span>Site / Delivery Address</span>
+                <input
+                  type="text"
+                  required
+                  value={address}
+                  onChange={e => setAddress(e.target.value)}
+                  placeholder="Enter delivery or jobsite address"
+                  className="rounded-xl border border-[#24324c] bg-[#070d1a] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#ffad00]"
+                />
+              </label>
+
+              {/* Dispatch Notes */}
+              <label className="grid gap-1.5 text-xs font-medium text-[#cbd5e1]">
+                <span>Dispatch Notes (Optional)</span>
+                <textarea
+                  rows={2}
+                  value={notes}
+                  onChange={e => setNotes(e.target.value)}
+                  placeholder="Loading dock hours, site access, or special instructions"
+                  className="rounded-xl border border-[#24324c] bg-[#070d1a] px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#ffad00]"
+                />
+              </label>
+
+              {/* Summary Box */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#1a2438] bg-[#070d1a] px-4 py-3.5 text-xs sm:text-sm">
+                <div className="space-y-0.5 text-[#8b9ab2]">
+                  <p>
+                    Selected Window:{' '}
+                    <span className="font-medium text-white">
+                      {startDate} → {endDate}
+                    </span>{' '}
+                    ({durationDays}d)
+                  </p>
+                  <p>
+                    Calculated Billing Units:{' '}
+                    <span className="font-medium text-white">
+                      {billingUnits} {equipment.rentalType}
+                    </span>{' '}
+                    × {quantity} unit
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-[11px] text-[#8b9ab2]">Total Due</p>
+                  <p className="font-mono text-lg font-bold text-[#ffad00]">
+                    {formatPrice(totalAmount)}
+                  </p>
+                </div>
+              </div>
+
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-red-500/40 bg-[#251522] px-4 py-2.5 text-xs text-red-200"
+                >
+                  {error}
                 </p>
-                {paymentError && <p role="alert" className="mt-4 text-sm text-red-300">{paymentError}</p>}
+              )}
+
+              {/* Actions */}
+              <div className="flex items-center justify-end gap-3 pt-1">
                 <button
                   type="button"
-                  onClick={handlePayment}
-                  disabled={isStartingPayment}
-                  className="mt-6 w-full rounded-lg bg-[#ff9d00] px-5 py-3 text-sm font-semibold text-[#111827] transition-colors hover:bg-[#ffb52e] disabled:cursor-wait disabled:opacity-70"
+                  onClick={() => setIsOpen(false)}
+                  className="rounded-xl border border-[#24324c] px-4 py-2.5 text-sm font-medium text-[#cbd5e1] hover:text-white"
                 >
-                  {isStartingPayment ? 'Opening Stripe...' : 'Continue to secure payment'}
+                  Cancel
                 </button>
-              </div>
-            ) : (
-              <form onSubmit={handleBooking} className="mt-6 space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="rentalStartDate" className="mb-2 block text-sm font-medium">Rental start date</label>
-                    <input
-                      id="rentalStartDate"
-                      type="date"
-                      min={getLocalDateValue()}
-                      required
-                      value={startDate}
-                      onChange={(event) => setStartDate(event.target.value)}
-                      className="w-full rounded-lg border border-[#34425a] bg-[#0b1223] px-3 py-3 text-sm text-white outline-none focus:border-[#ffad00]"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="rentalEndDate" className="mb-2 block text-sm font-medium">Rental end date</label>
-                    <input
-                      id="rentalEndDate"
-                      type="date"
-                      min={startDate || getLocalDateValue()}
-                      required
-                      value={endDate}
-                      onChange={(event) => setEndDate(event.target.value)}
-                      className="w-full rounded-lg border border-[#34425a] bg-[#0b1223] px-3 py-3 text-sm text-white outline-none focus:border-[#ffad00]"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="requiredQuantity" className="mb-2 block text-sm font-medium">
-                    Required quantity (up to {equipment.availableQuantity})
-                  </label>
-                  <input
-                    id="requiredQuantity"
-                    type="number"
-                    min="1"
-                    max={equipment.availableQuantity}
-                    required
-                    value={quantity}
-                    onChange={(event) => setQuantity(event.target.value)}
-                    className="w-full rounded-lg border border-[#34425a] bg-[#0b1223] px-3 py-3 text-sm text-white outline-none focus:border-[#ffad00]"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="contactNumber" className="mb-2 block text-sm font-medium">Contact number</label>
-                  <input
-                    id="contactNumber"
-                    type="tel"
-                    minLength={5}
-                    required
-                    value={contactNumber}
-                    onChange={(event) => setContactNumber(event.target.value)}
-                    className="w-full rounded-lg border border-[#34425a] bg-[#0b1223] px-3 py-3 text-sm text-white outline-none focus:border-[#ffad00]"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="deliveryAddress" className="mb-2 block text-sm font-medium">Delivery address</label>
-                  <textarea
-                    id="deliveryAddress"
-                    minLength={5}
-                    required
-                    rows={2}
-                    value={deliveryAddress}
-                    onChange={(event) => setDeliveryAddress(event.target.value)}
-                    className="w-full rounded-lg border border-[#34425a] bg-[#0b1223] px-3 py-3 text-sm text-white outline-none focus:border-[#ffad00]"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="additionalNotes" className="mb-2 block text-sm font-medium">
-                    Additional notes <span className="font-normal text-[#8391a8]">(optional)</span>
-                  </label>
-                  <textarea
-                    id="additionalNotes"
-                    rows={2}
-                    value={additionalNotes}
-                    onChange={(event) => setAdditionalNotes(event.target.value)}
-                    className="w-full rounded-lg border border-[#34425a] bg-[#0b1223] px-3 py-3 text-sm text-white outline-none focus:border-[#ffad00]"
-                  />
-                </div>
-
-                {rentalDays > 0 && Number(quantity) > 0 && (
-                  <p className="rounded-lg bg-[#0b1223] p-3 text-sm">
-                    Estimated total: <strong>{formatPrice(estimatedTotal)}</strong>
-                    <span className="ml-1 text-[#a0aec4]">({rentalDays} day(s), {equipment.rentalType.toLowerCase()} rate)</span>
-                  </p>
-                )}
-
-                {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
-
                 <button
                   type="submit"
-                  disabled={isSaving}
-                  className="w-full rounded-lg bg-[#ff9d00] px-5 py-3 text-sm font-semibold text-[#111827] transition-colors hover:bg-[#ffb52e] disabled:cursor-wait disabled:opacity-70"
+                  disabled={isSubmitting}
+                  className="rounded-xl bg-[#ffad00] px-5 py-2.5 text-sm font-bold text-[#101522] transition hover:bg-[#ffc247] disabled:opacity-50"
                 >
-                  {isSaving ? 'Checking availability...' : 'Confirm booking'}
+                  {isSubmitting ? 'Processing...' : 'Proceed to Checkout'}
                 </button>
-              </form>
-            )}
-          </section>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </>
