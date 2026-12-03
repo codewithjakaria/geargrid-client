@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import OwnerEquipmentForm, {
   type OwnerEquipmentFormValues,
 } from '@/components/owner-equipment-form';
@@ -158,7 +158,7 @@ function SkeletonList() {
   );
 }
 
-export default function OwnerEquipmentPage() {
+function OwnerEquipmentContent() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -626,5 +626,19 @@ export default function OwnerEquipmentPage() {
         )}
       </section>
     </OwnerWorkspaceLayout>
+  );
+}
+
+export default function OwnerEquipmentPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-[70vh] bg-[#0b1020] p-8 text-white">
+          Loading...
+        </div>
+      }
+    >
+      <OwnerEquipmentContent />
+    </Suspense>
   );
 }
