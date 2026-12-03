@@ -5,6 +5,21 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 type RoleType = 'customer' | 'owner' | 'admin';
+type ThemeMode = 'dark' | 'light';
+
+type NavItem = {
+  id: string;
+  label: string;
+  href: string;
+};
+
+const NAV_ITEMS: NavItem[] = [
+  { id: 'home', label: 'Home', href: '/#home' },
+  { id: 'equipment', label: 'All Equipment', href: '/#equipment' },
+  { id: 'how-it-works', label: 'How It Works', href: '/#how-it-works' },
+  { id: 'about', label: 'About Us', href: '/#about' },
+  { id: 'contact', label: 'Contact Us', href: '/#contact' },
+];
 
 function getDashboardHref(role: RoleType) {
   if (role === 'admin') return '/admin-dashboard';
@@ -32,6 +47,16 @@ export function SiteHeader() {
   const pathname = usePathname();
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [role, setRole] = useState<RoleType>('customer');
+  const [activeTab, setActiveTab] = useState<string>('home');
+  const [theme, setTheme] = useState<ThemeMode>('dark');
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('geargridTheme');
+    const initialTheme: ThemeMode = savedTheme === 'light' ? 'light' : 'dark';
+    setTheme(initialTheme);
+    document.documentElement.dataset.theme = initialTheme;
+    document.documentElement.classList.toggle('dark', initialTheme === 'dark');
+  }, []);
 
   useEffect(() => {
     const token = localStorage.getItem('geargridToken');
@@ -63,6 +88,27 @@ export function SiteHeader() {
     }
   }, [pathname]);
 
+  useEffect(() => {
+    if (pathname === '/') {
+      const hash = window.location.hash.replace('#', '');
+      setActiveTab(
+        hash && NAV_ITEMS.some(item => item.id === hash) ? hash : 'home',
+      );
+    } else if (pathname.startsWith('/equipment')) {
+      setActiveTab('equipment');
+    } else {
+      setActiveTab('');
+    }
+  }, [pathname]);
+
+  function handleToggleTheme() {
+    const nextTheme: ThemeMode = theme === 'dark' ? 'light' : 'dark';
+    setTheme(nextTheme);
+    localStorage.setItem('geargridTheme', nextTheme);
+    document.documentElement.dataset.theme = nextTheme;
+    document.documentElement.classList.toggle('dark', nextTheme === 'dark');
+  }
+
   async function handleLogout() {
     const apiUrl = (
       process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
@@ -86,14 +132,21 @@ export function SiteHeader() {
 
   const dashboardHref = getDashboardHref(role);
   const dashboardActive = isDashboardActive(pathname, role);
-  const isHomePage = pathname === '/';
+  const isLight = theme === 'light';
 
   return (
-    <header className="sticky top-0 z-50 border-b border-[#192234] bg-[#070c17]/95 text-white backdrop-blur">
-      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-10">
+    <header
+      className={`sticky top-0 z-50 border-b backdrop-blur transition-colors ${
+        isLight
+          ? 'border-slate-200 bg-white/95 text-slate-900'
+          : 'border-[#192234] bg-[#070c17]/95 text-white'
+      }`}
+    >
+      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-10">
         {/* Brand Logo */}
         <Link
           href="/"
+          onClick={() => setActiveTab('home')}
           className="flex shrink-0 items-center gap-2.5"
           aria-label="GearGrid home"
         >
@@ -107,61 +160,103 @@ export function SiteHeader() {
               <path d="M5 5h12v5H10v7H5zM13 13h14v14H13zM20 5h7v7h-5V10h-2z" />
             </svg>
           </span>
-          <span className="text-lg font-bold tracking-tight text-white">
+          <span
+            className={`text-lg font-bold tracking-tight ${
+              isLight ? 'text-slate-900' : 'text-white'
+            }`}
+          >
             GearGrid
           </span>
         </Link>
 
-        {/* Center Nav Links */}
+        {/* Center Nav Tabs (Selected vs Hover) */}
         <nav
           aria-label="Main navigation"
-          className="hidden items-center gap-7 text-sm font-medium text-[#9aa8be] md:flex"
+          className={`hidden items-center gap-1 rounded-xl border p-1 md:flex ${
+            isLight
+              ? 'border-slate-200 bg-slate-100/90'
+              : 'border-[#1a2438] bg-[#0b1221]'
+          }`}
         >
-          <Link
-            href="/#home"
-            className={`border-b-2 py-1 transition-colors ${
-              isHomePage
-                ? 'border-[#ff9d00] text-[#ffad00]'
-                : 'border-transparent hover:text-white'
-            }`}
-          >
-            Home
-          </Link>
-          <Link
-            href="/#equipment"
-            className="border-b-2 border-transparent py-1 transition-colors hover:text-white"
-          >
-            All Equipment
-          </Link>
-          <Link
-            href="/#how-it-works"
-            className="border-b-2 border-transparent py-1 transition-colors hover:text-white"
-          >
-            How It Works
-          </Link>
-          <Link
-            href="/#about"
-            className="border-b-2 border-transparent py-1 transition-colors hover:text-white"
-          >
-            About Us
-          </Link>
-          <Link
-            href="/#contact"
-            className="border-b-2 border-transparent py-1 transition-colors hover:text-white"
-          >
-            Contact Us
-          </Link>
+          {NAV_ITEMS.map(item => {
+            const isSelected = activeTab === item.id;
+
+            return (
+              <Link
+                key={item.id}
+                href={item.href}
+                onClick={() => setActiveTab(item.id)}
+                className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition-all ${
+                  isSelected
+                    ? isLight
+                      ? 'bg-slate-900 font-semibold text-white shadow-xs'
+                      : 'bg-[#ffad00] font-semibold text-[#070c17] shadow-xs'
+                    : isLight
+                      ? 'text-slate-600 hover:bg-white hover:text-slate-900'
+                      : 'text-[#9aa8be] hover:bg-[#131e35] hover:text-white'
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
         </nav>
 
-        {/* Right Actions */}
-        <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+        {/* Right Actions + Theme Toggle */}
+        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          <button
+            type="button"
+            onClick={handleToggleTheme}
+            aria-label={
+              isLight ? 'Switch to dark theme' : 'Switch to light theme'
+            }
+            title={isLight ? 'Dark mode' : 'Light mode'}
+            className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition ${
+              isLight
+                ? 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200'
+                : 'border-[#233049] bg-[#0d1526] text-[#ffad00] hover:border-[#ffad00]/50 hover:bg-[#142038]'
+            }`}
+          >
+            {isLight ? (
+              <svg
+                viewBox="0 0 24 24"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z"
+                />
+              </svg>
+            ) : (
+              <svg
+                viewBox="0 0 24 24"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="4" />
+                <path
+                  strokeLinecap="round"
+                  d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"
+                />
+              </svg>
+            )}
+          </button>
+
           {isLoggedIn ? (
             <>
               <Link
                 href={dashboardHref}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
                   dashboardActive
-                    ? 'bg-[#ffad00] text-[#070c17] ring-2 ring-[#ffad00]/35'
+                    ? 'bg-[#ffad00] text-[#070c17] ring-2 ring-[#ffad00]/40'
                     : 'bg-[#ff9d00] text-[#070c17] hover:bg-[#ffb52e]'
                 }`}
               >
@@ -184,7 +279,11 @@ export function SiteHeader() {
               <button
                 type="button"
                 onClick={() => void handleLogout()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#233049] bg-[#0d1526] px-3.5 py-2 text-xs font-medium text-[#cbd5e1] transition hover:border-[#364869] hover:text-white sm:text-sm"
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium transition sm:text-sm ${
+                  isLight
+                    ? 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    : 'border-[#233049] bg-[#0d1526] text-[#cbd5e1] hover:border-[#364869] hover:text-white'
+                }`}
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -207,13 +306,17 @@ export function SiteHeader() {
             <>
               <Link
                 href="/register"
-                className="rounded-lg px-3.5 py-2 text-xs font-medium text-[#cbd5e1] transition hover:text-white sm:text-sm"
+                className={`rounded-lg border px-3.5 py-2 text-xs font-medium transition sm:text-sm ${
+                  isLight
+                    ? 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    : 'border-[#233049] bg-[#0d1526] text-[#cbd5e1] hover:border-[#364869] hover:text-white'
+                }`}
               >
                 Register
               </Link>
               <Link
                 href="/login"
-                className="rounded-lg bg-[#ff9d00] px-4 py-2 text-xs font-semibold text-[#070c17] transition hover:bg-[#ffb52e] sm:text-sm"
+                className="rounded-lg bg-[#ff9d00] px-4 py-2 text-xs font-semibold text-[#070c17] shadow-sm shadow-[#ff9d00]/20 transition hover:bg-[#ffb52e] sm:text-sm"
               >
                 Login
               </Link>
@@ -222,26 +325,34 @@ export function SiteHeader() {
         </div>
       </div>
 
-      {/* Mobile Nav Links */}
+      {/* Mobile Nav Tabs */}
       <nav
         aria-label="Mobile navigation"
-        className="flex items-center gap-5 overflow-x-auto border-t border-[#141c2c] px-4 py-2.5 text-xs font-medium text-[#9aa8be] md:hidden"
+        className={`flex items-center gap-2 overflow-x-auto border-t px-4 py-2 text-xs font-medium md:hidden ${
+          isLight
+            ? 'border-slate-200 bg-slate-50 text-slate-600'
+            : 'border-[#141c2c] bg-[#060a13] text-[#9aa8be]'
+        }`}
       >
-        <Link href="/#home" className="shrink-0 hover:text-[#ffad00]">
-          Home
-        </Link>
-        <Link href="/#equipment" className="shrink-0 hover:text-[#ffad00]">
-          All Equipment
-        </Link>
-        <Link href="/#how-it-works" className="shrink-0 hover:text-[#ffad00]">
-          How It Works
-        </Link>
-        <Link href="/#about" className="shrink-0 hover:text-[#ffad00]">
-          About Us
-        </Link>
-        <Link href="/#contact" className="shrink-0 hover:text-[#ffad00]">
-          Contact Us
-        </Link>
+        {NAV_ITEMS.map(item => {
+          const isSelected = activeTab === item.id;
+          return (
+            <Link
+              key={item.id}
+              href={item.href}
+              onClick={() => setActiveTab(item.id)}
+              className={`shrink-0 rounded-lg px-3 py-1.5 transition ${
+                isSelected
+                  ? 'bg-[#ffad00] font-semibold text-[#070c17]'
+                  : isLight
+                    ? 'hover:bg-slate-200/70 hover:text-slate-900'
+                    : 'hover:bg-[#131e35] hover:text-white'
+              }`}
+            >
+              {item.label}
+            </Link>
+          );
+        })}
       </nav>
     </header>
   );
