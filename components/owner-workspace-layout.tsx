@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 
 type OwnerWorkspaceLayoutProps = {
@@ -95,27 +95,57 @@ export default function OwnerWorkspaceLayout({
   activeItem,
 }: OwnerWorkspaceLayoutProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const [ownerName, setOwnerName] = useState('Equipment Owner');
+  const [isAuthorized, setIsAuthorized] = useState(false);
 
   useEffect(() => {
-    function updateOwnerName() {
+    function verifyOwnerAndSync() {
       try {
+        const token = localStorage.getItem('geargridToken');
         const savedUser = localStorage.getItem('geargridUser');
         const user = savedUser
-          ? (JSON.parse(savedUser) as { name?: string })
+          ? (JSON.parse(savedUser) as { name?: string; role?: string })
           : null;
-        setOwnerName(user?.name || 'Equipment Owner');
+
+        if (!token || !user) {
+          router.replace('/login');
+          return;
+        }
+
+        if (user.role?.toLowerCase() !== 'owner') {
+          router.replace(
+            user.role?.toLowerCase() === 'admin' ? '/admin' : '/my-rentals',
+          );
+          return;
+        }
+
+        setOwnerName(user.name || 'Equipment Owner');
+        setIsAuthorized(true);
       } catch {
-        setOwnerName('Equipment Owner');
+        router.replace('/login');
       }
     }
 
-    updateOwnerName();
-    window.addEventListener('geargrid-profile-updated', updateOwnerName);
+    verifyOwnerAndSync();
+    window.addEventListener('geargrid-profile-updated', verifyOwnerAndSync);
     return () => {
-      window.removeEventListener('geargrid-profile-updated', updateOwnerName);
+      window.removeEventListener(
+        'geargrid-profile-updated',
+        verifyOwnerAndSync,
+      );
     };
-  }, [pathname]);
+  }, [pathname, router]);
+
+  if (!isAuthorized) {
+    return (
+      <main className="min-h-[70vh] bg-[#0b1020] px-4 py-8 text-white">
+        <div className="mx-auto max-w-[1536px] text-sm text-[#a0aec4]">
+          Checking workspace access...
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-[70vh] bg-[#0b1020] px-4 py-8 text-white sm:px-6 sm:py-10 lg:px-8">
