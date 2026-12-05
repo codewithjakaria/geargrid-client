@@ -25,6 +25,7 @@ export default function RegisterPage() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
   const hasMinLength = password.length >= 8;
   const hasUppercase = /[A-Z]/.test(password);
@@ -40,6 +41,46 @@ export default function RegisterPage() {
         .map(part => part[0]?.toUpperCase() || '')
         .join('')
     : 'GG';
+
+  async function handleGoogleRegister() {
+    setError('');
+    setMessage('');
+    setIsGoogleLoading(true);
+
+    const apiUrl = (
+      process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
+    ).replace(/\/$/, '');
+
+    try {
+      const response = await fetch(`${apiUrl}/auth/sign-in/social`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          provider: 'google',
+          callbackURL: `${window.location.origin}/auth/google-callback`,
+        }),
+      });
+
+      const result: { url?: string; message?: string } = await response.json();
+
+      if (!response.ok || !result.url) {
+        setError(
+          result.message ||
+            'Could not start Google sign-in. Check Google OAuth settings on server.',
+        );
+        setIsGoogleLoading(false);
+        return;
+      }
+
+      window.location.href = result.url;
+    } catch {
+      setError(
+        'Could not connect to GearGrid. Check that the server is running.',
+      );
+      setIsGoogleLoading(false);
+    }
+  }
 
   async function handleRegister(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -84,7 +125,6 @@ export default function RegisterPage() {
         return;
       }
 
-      // Get the JWT that protected GearGrid API routes expect.
       const tokenResponse = await fetch(`${apiUrl}/auth/token`, {
         method: 'GET',
         credentials: 'include',
@@ -311,12 +351,51 @@ export default function RegisterPage() {
 
           <button
             type="submit"
-            disabled={isLoading}
+            disabled={isLoading || isGoogleLoading}
             className="w-full rounded-xl bg-[#ffad00] px-5 py-3 text-sm font-bold text-[#101522] transition hover:bg-[#ffc247] disabled:cursor-wait disabled:opacity-70"
           >
             {isLoading ? 'Creating account...' : 'Create account'}
           </button>
         </form>
+
+        {/* Divider */}
+        <div className="my-5 flex items-center gap-3 text-xs text-[#6e7d96]">
+          <span className="h-px flex-1 bg-[#1a2438]" />
+          <span>OR</span>
+          <span className="h-px flex-1 bg-[#1a2438]" />
+        </div>
+
+        {/* Google Register / Sign-In Button */}
+        <button
+          type="button"
+          onClick={handleGoogleRegister}
+          disabled={isLoading || isGoogleLoading}
+          className="flex w-full items-center justify-center gap-3 rounded-xl border border-[#24324c] bg-[#070d1a] px-5 py-3 text-sm font-semibold text-white transition hover:border-[#ffad00]/60 hover:bg-[#0e172a] disabled:cursor-wait disabled:opacity-70"
+        >
+          <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              fill="#EA4335"
+              d="M12 5c1.6 0 3 .6 4.1 1.6l3.1-3.1C17.3 1.7 14.8 1 12 1 7.4 1 3.5 3.6 1.6 7.4l3.7 2.8C6.2 7.2 8.9 5 12 5z"
+            />
+            <path
+              fill="#4285F4"
+              d="M23.5 12.3c0-.8-.1-1.7-.2-2.5H12v4.8h6.5c-.3 1.5-1.1 2.8-2.4 3.6l3.7 2.9c2.2-2 3.7-5 3.7-8.8z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.3 14.8c-.2-.7-.4-1.5-.4-2.3s.2-1.6.4-2.3L1.6 7.4C.6 9.4 0 11.6 0 14s.6 4.6 1.6 6.6l3.7-2.8z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 24c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3.1 0-5.8-2.1-6.7-5l-3.7 2.8C3.5 21.4 7.4 24 12 24z"
+            />
+          </svg>
+          <span>
+            {isGoogleLoading
+              ? 'Connecting to Google...'
+              : 'Continue with Google'}
+          </span>
+        </button>
 
         <p className="mt-6 text-center text-sm text-[#9aa9c0]">
           Already have an account?{' '}

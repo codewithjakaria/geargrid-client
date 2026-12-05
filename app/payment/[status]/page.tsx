@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 
 type CheckoutResponse = {
   checkoutUrl?: string;
   message?: string;
 };
 
-export default function PaymentResultPage() {
+function PaymentResultContent() {
   const params = useParams<{ status: string }>();
   const paymentSucceeded = params.status === 'success';
   const paymentWasCanceled = params.status === 'cancel';
@@ -17,7 +17,9 @@ export default function PaymentResultPage() {
   const [error, setError] = useState('');
 
   async function retryPayment() {
-    const bookingId = new URLSearchParams(window.location.search).get('bookingId');
+    const bookingId = new URLSearchParams(window.location.search).get(
+      'bookingId',
+    );
     const token = localStorage.getItem('geargridToken');
 
     if (!token) {
@@ -26,13 +28,17 @@ export default function PaymentResultPage() {
     }
 
     if (!bookingId) {
-      setError('We could not find the booking to retry. Please return to equipment.');
+      setError(
+        'We could not find the booking to retry. Please return to equipment.',
+      );
       return;
     }
 
     setError('');
     setIsRetrying(true);
-    const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
+    const apiUrl = (
+      process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
+    ).replace(/\/$/, '');
 
     try {
       const response = await fetch(`${apiUrl}/payments/checkout`, {
@@ -53,14 +59,19 @@ export default function PaymentResultPage() {
       }
 
       if (!response.ok || !result.checkoutUrl) {
-        setError(result.message || 'Could not restart Stripe Checkout. Please try again.');
+        setError(
+          result.message ||
+            'Could not restart Stripe Checkout. Please try again.',
+        );
         setIsRetrying(false);
         return;
       }
 
       window.location.href = result.checkoutUrl;
     } catch {
-      setError('Could not connect to GearGrid. Check that the server is running.');
+      setError(
+        'Could not connect to GearGrid. Check that the server is running.',
+      );
       setIsRetrying(false);
     }
   }
@@ -70,7 +81,10 @@ export default function PaymentResultPage() {
       <main className="grid min-h-[70vh] place-items-center bg-[#0b1020] px-5 py-14 text-white">
         <section className="w-full max-w-xl rounded-2xl border border-[#202c42] bg-[#111a2e] p-8 text-center">
           <h1 className="text-2xl font-bold">Payment page not found</h1>
-          <Link href="/equipment" className="mt-6 inline-block font-semibold text-[#ffad00] hover:text-[#ffc04d]">
+          <Link
+            href="/equipment"
+            className="mt-6 inline-block font-semibold text-[#ffad00] hover:text-[#ffc04d]"
+          >
             Browse equipment
           </Link>
         </section>
@@ -81,11 +95,15 @@ export default function PaymentResultPage() {
   return (
     <main className="grid min-h-[70vh] place-items-center bg-[#0b1020] px-5 py-14 text-white">
       <section className="w-full max-w-xl rounded-2xl border border-[#202c42] bg-[#111a2e] p-8 text-center sm:p-10">
-        <p className={`text-sm font-semibold ${paymentSucceeded ? 'text-emerald-300' : 'text-[#ffad00]'}`}>
+        <p
+          className={`text-sm font-semibold ${paymentSucceeded ? 'text-emerald-300' : 'text-[#ffad00]'}`}
+        >
           {paymentSucceeded ? 'PAYMENT CONFIRMED' : 'CHECKOUT CANCELED'}
         </p>
         <h1 className="mt-3 text-3xl font-bold">
-          {paymentSucceeded ? 'Your rental is confirmed' : 'Your payment was not completed'}
+          {paymentSucceeded
+            ? 'Your rental is confirmed'
+            : 'Your payment was not completed'}
         </h1>
         <p className="mt-4 leading-7 text-[#a0aec4]">
           {paymentSucceeded
@@ -94,7 +112,11 @@ export default function PaymentResultPage() {
         </p>
         {paymentWasCanceled && (
           <>
-            {error && <p role="alert" className="mt-5 text-sm text-red-300">{error}</p>}
+            {error && (
+              <p role="alert" className="mt-5 text-sm text-red-300">
+                {error}
+              </p>
+            )}
             <button
               type="button"
               onClick={retryPayment}
@@ -113,5 +135,19 @@ export default function PaymentResultPage() {
         </Link>
       </section>
     </main>
+  );
+}
+
+export default function PaymentResultPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="grid min-h-[70vh] place-items-center bg-[#0b1020] px-5 py-14 text-white">
+          <p className="text-sm text-[#a0aec4]">Loading payment status...</p>
+        </main>
+      }
+    >
+      <PaymentResultContent />
+    </Suspense>
   );
 }

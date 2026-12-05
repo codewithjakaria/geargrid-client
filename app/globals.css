@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 :root {
   --background: #060b16;
@@ -12,114 +12,213 @@
   --font-mono: var(--font-geist-mono);
 }
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-/* Light theme mode */
-html[data-theme="light"] {
-  --background: #f4f7fb;
+/* ---------- Dark mode polish ---------- */
+::selection { background: rgba(255, 173, 0, 0.35); color: #fff; }
+:focus-visible { outline: 2px solid #ffad00; outline-offset: 2px; }
+* { scrollbar-width: thin; scrollbar-color: #24324c transparent; }
+
+/* =====================================================
+   LIGHT THEME
+   ===================================================== */
+html[data-theme='light'] {
+  --background: #f5f7fb;
   --foreground: #0f172a;
+  --ink: #0f172a;
+  --muted: #5b6b82;
+  --line: #e3e9f3;
+  --card: #ffffff;
+  --accent: #ff9d00;
+  --accent-text: #b45309;
   color-scheme: light;
 }
 
-html[data-theme="light"] body {
-  background-color: #f4f7fb;
-  color: #0f172a;
+html[data-theme='light'] body {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(900px 420px at 85% -80px, rgba(255, 173, 0, 0.10), transparent 70%),
+    radial-gradient(700px 400px at -10% 0, rgba(59, 130, 246, 0.07), transparent 70%);
+  background-attachment: fixed;
+  color: var(--foreground);
 }
 
-/* Main page & section backgrounds */
-html[data-theme="light"] main,
-html[data-theme="light"] [class*="bg-[#060b16]"],
-html[data-theme="light"] [class*="bg-[#0b1020]"],
-html[data-theme="light"] [class*="bg-[#080e1c]"],
-html[data-theme="light"] [class*="bg-[#080e1b]"] {
-  background-color: #f4f7fb;
-  color: #0f172a;
+html[data-theme='light'] ::selection { background: rgba(255, 157, 0, 0.3); color: #0f172a; }
+html[data-theme='light'] * { scrollbar-color: #cbd5e1 transparent; }
+
+/* ---------- 1. BACKGROUNDS ---------- */
+html[data-theme='light'] :where(
+  [class*='bg-[#0'], [class*='bg-[#1'],
+  [class*='bg-[rgb'], [class*='bg-[hsl'], [class*='bg-[var'],
+  [class*='bg-black'],
+  [class*='bg-slate-9'], [class*='bg-slate-8'],
+  [class*='bg-gray-9'], [class*='bg-gray-8'],
+  [class*='bg-zinc-9'], [class*='bg-zinc-8'],
+  [class*='bg-neutral-9'], [class*='bg-neutral-8']
+) {
+  background-color: var(--card);
+  color: var(--ink);
 }
 
-/* Cards, header, footer & panels */
-html[data-theme="light"] [class*="bg-[#070c17]"],
-html[data-theme="light"] [class*="bg-[#070d1a]"],
-html[data-theme="light"] [class*="bg-[#0b1221]"],
-html[data-theme="light"] [class*="bg-[#0b1223]"],
-html[data-theme="light"] [class*="bg-[#0d1526]"],
-html[data-theme="light"] [class*="bg-[#111a2e]"] {
+/* বড় section ও পেজ: transparent, যাতে body-র glow দেখা যায় */
+html[data-theme='light'] main,
+html[data-theme='light'] :where(
+  [class*='bg-[#060b16]'], [class*='bg-[#0b1020]'],
+  [class*='bg-[#080e1c]'], [class*='bg-[#080e1b]']
+) {
+  background-color: transparent;
+}
+
+/* বড় rounded card: নরম shadow */
+html[data-theme='light'] :where([class*='rounded-2xl'], [class*='rounded-3xl'], [class*='rounded-[2']):where(
+  [class*='bg-[#0'], [class*='bg-[#1'], [class*='bg-slate-9'], [class*='bg-slate-8']
+) {
+  border-color: var(--line);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 8px 24px -8px rgba(15, 23, 42, 0.10);
+}
+
+/* Glass panel */
+html[data-theme='light'] :where([class*='bg-white/']) {
+  background-color: rgba(15, 23, 42, 0.04);
+}
+
+/* Gradient */
+html[data-theme='light'] :where([class*='from-[#0'], [class*='from-[#1']) { --tw-gradient-from: #f5f7fb; }
+html[data-theme='light'] :where([class*='via-[#0'], [class*='via-[#1']) { --tw-gradient-via: #ffffff; }
+html[data-theme='light'] :where([class*='to-[#0'], [class*='to-[#1']) { --tw-gradient-to: #e9eef8; }
+
+/* Skeleton */
+html[data-theme='light'] :where(.animate-pulse, [class*='skeleton']) { background-color: #e2e8f0; }
+
+/* ---------- 2. BORDERS ---------- */
+html[data-theme='light'] :where(
+  [class*='border-[#']:not([class*='border-[#ff']),
+  [class*='border-white/'],
+  [class*='border-slate-8'], [class*='border-slate-7'],
+  [class*='border-gray-8'], [class*='border-gray-7']
+) {
+  border-color: var(--line);
+}
+
+/* ---------- 3. TEXT ---------- */
+html[data-theme='light'] :where(
+  h1, h2, h3, h4,
+  .text-white, .text-slate-50, .text-slate-100, .text-slate-200,
+  [class*='text-[#f'], [class*='text-[#e']
+) {
+  color: var(--ink);
+}
+
+html[data-theme='light'] :where(
+  .text-slate-300, .text-slate-400, .text-slate-500,
+  .text-gray-300, .text-gray-400, .text-gray-500,
+  [class*='text-white/'],
+  [class*='text-[#d'], [class*='text-[#c'], [class*='text-[#b'],
+  [class*='text-[#a'], [class*='text-[#9'], [class*='text-[#8'], [class*='text-[#7']
+) {
+  color: var(--muted);
+}
+
+/* ---------- 4. FORMS ---------- */
+html[data-theme='light'] input,
+html[data-theme='light'] textarea,
+html[data-theme='light'] select {
   background-color: #ffffff;
-  color: #0f172a;
+  color: var(--ink);
+  border-color: #d5deec;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
-
-/* Secondary outline buttons like "How GearGrid Works" */
-html[data-theme="light"] a[href*="#how-it-works"],
-html[data-theme="light"] [class*="bg-[#151f34]"] {
-  background-color: #ffffff;
-  color: #0f172a;
-  border-color: #cbd5e1;
+html[data-theme='light'] input:focus,
+html[data-theme='light'] textarea:focus,
+html[data-theme='light'] select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(255, 157, 0, 0.18);
+  outline: none;
 }
+html[data-theme='light'] ::placeholder { color: #94a3b8; }
 
-/* Inputs & form controls */
-html[data-theme="light"] input,
-html[data-theme="light"] textarea,
-html[data-theme="light"] select {
-  background-color: #ffffff;
-  color: #0f172a;
-  border-color: #cbd5e1;
-}
-
-/* Borders */
-html[data-theme="light"] [class*="border-[#141c2c]"],
-html[data-theme="light"] [class*="border-[#151f33]"],
-html[data-theme="light"] [class*="border-[#172136]"],
-html[data-theme="light"] [class*="border-[#192234]"],
-html[data-theme="light"] [class*="border-[#1a2438]"],
-html[data-theme="light"] [class*="border-[#1d283e]"],
-html[data-theme="light"] [class*="border-[#202c42]"],
-html[data-theme="light"] [class*="border-[#233049]"],
-html[data-theme="light"] [class*="border-[#24324c]"],
-html[data-theme="light"] [class*="border-[#34425a]"] {
-  border-color: #dbe3ef;
-}
-
-/* Text colors in light mode (excluding images & dark pills) */
-html[data-theme="light"] h1,
-html[data-theme="light"] h2,
-html[data-theme="light"] h3,
-html[data-theme="light"] h4,
-html[data-theme="light"] [class*="text-white"]:not([role="img"] *):not(a[href*="/equipment/"] *) {
-  color: #0f172a;
-}
-
-html[data-theme="light"] [class*="text-[#a0aec4]"],
-html[data-theme="light"] [class*="text-[#9aa9c0]"],
-html[data-theme="light"] [class*="text-[#9aa8be]"],
-html[data-theme="light"] [class*="text-[#8b9ab2]"],
-html[data-theme="light"] [class*="text-[#8391a8]"],
-html[data-theme="light"] [class*="text-[#7c8ba4]"],
-html[data-theme="light"] [class*="text-[#c7cfdd]"],
-html[data-theme="light"] [class*="text-[#cbd5e1]"],
-html[data-theme="light"] [class*="text-[#d6deea]"] {
-  color: #475569;
-}
-
-/* Active dark pill in light navbar keeps crisp white text */
-html[data-theme="light"] nav a.bg-slate-900 {
+/* ---------- 5. EXCEPTIONS ---------- */
+html[data-theme='light'] nav a.bg-slate-900 {
   background-color: #0f172a;
   color: #ffffff;
 }
 
-/* Banner image caption stays crisp over dark gradient */
-html[data-theme="light"] a[href*="/equipment/"] span {
-  color: #ffffff;
+html[data-theme='light'] a[href*='/equipment/'] span { color: #ffffff; }
+html[data-theme='light'] a[href*='/equipment/'] span[class*='text-[#ffca3a]'] { color: #ffca3a; }
+
+/* সোনালি button */
+html[data-theme='light'] :where([class*='bg-[#ff9d00]'], [class*='bg-[#ffad00]']) {
+  background-color: var(--accent);
+  color: #0f172a;
+  box-shadow: 0 6px 16px -6px rgba(255, 157, 0, 0.55);
 }
 
-html[data-theme="light"] a[href*="/equipment/"] span[class*="text-[#ffca3a]"] {
+/* সোনালি text: সাদা background-এ পড়ার মতো গাঢ় */
+html[data-theme='light'] :where([class*='text-[#ff'], [class*='text-amber'], [class*='text-yellow']) {
+  color: var(--accent-text);
+}
+
+/* status রঙ */
+html[data-theme='light'] :where([class*='text-emerald'], [class*='text-green']) { color: #047857; }
+html[data-theme='light'] :where([class*='text-red'], [class*='text-rose']) { color: #dc2626; }
+
+/* ---------- 6. DARK ISLANDS (সবার শেষে) ---------- */
+html[data-theme='light'] :is(aside, [data-dark-surface]) {
+  background-color: #0b1221;
+  background-image: linear-gradient(160deg, #111b33 0%, #0b1221 60%);
+  color: #f8fafc;
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 2px 4px rgba(11, 18, 33, 0.12),
+    0 24px 48px -16px rgba(11, 18, 33, 0.45);
+}
+
+html[data-theme='light'] :is(aside, [data-dark-surface]) :is(
+  h1, h2, h3, h4, p, span, a, li, label, button,
+  .text-white, .text-slate-50, .text-slate-100, .text-slate-200
+) { color: #f8fafc; }
+
+html[data-theme='light'] :is(aside, [data-dark-surface]) :is(
+  .text-slate-300, .text-slate-400, .text-slate-500,
+  [class*='text-white/'], [class*='text-[#']
+) { color: #b6c2d6; }
+
+html[data-theme='light'] :is(aside, [data-dark-surface]) :is(
+  [class*='bg-[#0'], [class*='bg-[#1'], [class*='bg-slate-9'], [class*='bg-slate-8']
+) {
+  background-color: rgba(255, 255, 255, 0.04);
+  box-shadow: none;
+}
+html[data-theme='light'] :is(aside, [data-dark-surface]) [class*='bg-white/'] {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+html[data-theme='light'] :is(aside, [data-dark-surface]) :is(
+  [class*='border-[#'], [class*='border-white/'], [class*='border-slate-']
+) { border-color: rgba(255, 255, 255, 0.10); }
+
+html[data-theme='light'] :is(aside, [data-dark-surface]) :is([class*='text-[#ff'], [class*='text-amber'], [class*='text-yellow']) {
   color: #ffca3a;
 }
 
-/* Gold primary buttons */
-html[data-theme="light"] [class*="bg-[#ff9d00]"],
-html[data-theme="light"] [class*="bg-[#ffad00]"] {
+/* island-এর সোনালি active item */
+html[data-theme='light'] :is(aside, [data-dark-surface]) :is([class*='bg-[#ff'], [class*='bg-[#f'], .bg-amber-400, .bg-amber-500),
+html[data-theme='light'] :is(aside, [data-dark-surface]) :is([class*='bg-[#ff'], [class*='bg-[#f'], .bg-amber-400, .bg-amber-500) * {
+  background-color: var(--accent);
+  color: #0f172a;
+}
+
+/* island-এর সাদা button */
+html[data-theme='light'] :is(aside, [data-dark-surface]) :is(.bg-white, [class*='bg-white']:not([class*='bg-white/'])),
+html[data-theme='light'] :is(aside, [data-dark-surface]) :is(.bg-white, [class*='bg-white']:not([class*='bg-white/'])) * {
   color: #0f172a;
 }
