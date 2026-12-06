@@ -54,7 +54,7 @@ export default function CustomerDashboardPage() {
       ).replace(/\/$/, '');
 
       try {
-        const response = await fetch(`${apiUrl}/bookings/my`, {
+        const response = await fetch(`${apiUrl}/bookings/my-rentals`, {
           headers: { Authorization: `Bearer ${token}` },
           cache: 'no-store',
         });
@@ -101,7 +101,7 @@ export default function CustomerDashboardPage() {
             My Rentals
           </h1>
           <Link
-            href="/all-equipment"
+            href="/equipment"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#ffad00] transition hover:text-[#ffc84d]"
           >
             Book New Gear
@@ -136,7 +136,7 @@ export default function CustomerDashboardPage() {
               Browse available equipment and book your first rental.
             </p>
             <Link
-              href="/all-equipment"
+              href="/equipment"
               className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#ffad00] px-5 py-2.5 text-sm font-semibold text-[#101522] transition hover:bg-[#ffc247]"
             >
               Browse Equipment
