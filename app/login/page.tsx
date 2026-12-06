@@ -35,18 +35,20 @@ export default function LoginPage() {
   const hasNumber = /\d/.test(password);
 
   useEffect(() => {
-    const isGoogleReturn =
-      new URLSearchParams(window.location.search).get('google') === 'success';
+    const params = new URLSearchParams(window.location.search);
+    const isGoogleReturn = params.get('google') === 'success';
     if (!isGoogleReturn) return;
 
     async function finishGoogleLogin() {
       setIsLoading(true);
+      setError('');
 
       const apiUrl = (
         process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
       ).replace(/\/$/, '');
 
       try {
+        // ১. সেশন থেকে টোকেন আনা
         const response = await fetch(`${apiUrl}/auth/token`, {
           method: 'GET',
           credentials: 'include',
@@ -56,22 +58,33 @@ export default function LoginPage() {
 
         if (!response.ok || !result.token) {
           setError(
-            'Google login finished, but GearGrid could not get your access token. Please try again.',
+            'Google login failed to retrieve token. Please disable third-party cookie blocking or try again.',
           );
           setIsLoading(false);
           return;
         }
 
+        // ২. টোকেন সেভ করা
         localStorage.setItem('geargridToken', result.token);
+
+        // ৩. ইউজার ইনফো এনে সেভ করা (ইমেইল লগইনের মতো)
+        const meResponse = await fetch(`${apiUrl}/me`, {
+          headers: { Authorization: `Bearer ${result.token}` },
+        });
+        if (meResponse.ok) {
+          const meData = await meResponse.json();
+          if (meData.user) {
+            localStorage.setItem('geargridUser', JSON.stringify(meData.user));
+          }
+        }
+
         window.history.replaceState({}, '', '/login');
-        setMessage('Login successful. Opening the equipment catalog...');
+        setMessage('Google login successful! Redirecting...');
         window.setTimeout(() => {
-          window.location.assign('/equipment');
-        }, 250);
+          window.location.assign('/dashboard');
+        }, 300);
       } catch {
-        setError(
-          'Could not connect to GearGrid. Check that the server is running.',
-        );
+        setError('Could not connect to server after Google login.');
         setIsLoading(false);
       }
     }
@@ -112,9 +125,7 @@ export default function LoginPage() {
       const tokenResult: AuthTokenResponse = await tokenResponse.json();
 
       if (!tokenResponse.ok || !tokenResult.token) {
-        setError(
-          'Login worked, but GearGrid could not get your access token. Please try again.',
-        );
+        setError('Could not get access token. Please try again.');
         setIsLoading(false);
         return;
       }
@@ -124,14 +135,12 @@ export default function LoginPage() {
         localStorage.setItem('geargridUser', JSON.stringify(result.user));
       }
 
-      setMessage('Login successful. Opening the equipment catalog...');
+      setMessage('Login successful. Opening dashboard...');
       window.setTimeout(() => {
-        window.location.assign('/equipment');
+        window.location.assign('/dashboard');
       }, 250);
     } catch {
-      setError(
-        'Could not connect to GearGrid. Check that the server is running.',
-      );
+      setError('Could not connect to GearGrid.');
       setIsLoading(false);
     }
   }
@@ -159,19 +168,14 @@ export default function LoginPage() {
       const result: GoogleLoginResponse = await response.json();
 
       if (!response.ok || !result.url) {
-        setError(
-          result.message ||
-            'Google login is not ready. Check the server Google settings.',
-        );
+        setError(result.message || 'Google login failed.');
         setIsLoading(false);
         return;
       }
 
       window.location.href = result.url;
     } catch {
-      setError(
-        'Could not connect to GearGrid. Check that the server is running.',
-      );
+      setError('Could not connect to GearGrid.');
       setIsLoading(false);
     }
   }
@@ -242,7 +246,6 @@ export default function LoginPage() {
               className="w-full rounded-xl border border-[#24324c] bg-[#070d1a] px-4 py-3 text-sm text-white outline-none transition placeholder:text-[#6e7d96] focus:border-[#ffad00]"
             />
 
-            {/* Password character hints */}
             <div className="mt-2.5 flex flex-wrap gap-2 text-[11px]">
               <span
                 className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 ${
