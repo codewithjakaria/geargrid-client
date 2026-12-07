@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import OwnerEquipmentForm, {
@@ -74,11 +75,18 @@ function formatPrice(price: number) {
 function getStatusStyle(status: string) {
   const value = status.toLowerCase();
 
-  if (value.includes('available') || value.includes('active')) {
+  if (
+    value.includes('available') ||
+    value.includes('active') ||
+    value.includes('approved')
+  ) {
     return 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300';
   }
   if (value.includes('rent') || value.includes('book')) {
     return 'border-sky-400/30 bg-sky-400/10 text-sky-300';
+  }
+  if (value.includes('reject')) {
+    return 'border-red-400/30 bg-red-400/10 text-red-300';
   }
   return 'border-[#ffad00]/30 bg-[#ffad00]/10 text-[#ffcf70]';
 }
@@ -86,7 +94,7 @@ function getStatusStyle(status: string) {
 function Icon({
   name,
 }: {
-  name: 'plus' | 'pin' | 'edit' | 'trash' | 'box' | 'image';
+  name: 'plus' | 'pin' | 'edit' | 'trash' | 'box' | 'eye';
 }) {
   return (
     <svg
@@ -126,12 +134,15 @@ function Icon({
           d="m4 8 8-4 8 4-8 4-8-4Zm0 0v8l8 4 8-4V8m-8 4v8"
         />
       )}
-      {name === 'image' && (
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M9 9.5h.01"
-        />
+      {name === 'eye' && (
+        <>
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7Z"
+          />
+          <circle cx="12" cy="12" r="3" />
+        </>
       )}
     </svg>
   );
@@ -266,12 +277,78 @@ function OwnerEquipmentContent() {
     const apiUrl = (
       process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
     ).replace(/\/$/, '');
-    const equipmentData = {
+
+    const normalizedValues = {
       ...values,
+      name: values.name.trim(),
+      description: values.description.trim(),
+      category: values.category.trim(),
+      location: values.location.trim(),
+      condition: values.condition.trim(),
+      brand: values.brand.trim(),
+      model: values.model.trim(),
+      image: values.image.trim(),
+      terms: values.terms.trim(),
       rentalPrice: Number(values.rentalPrice),
       availableQuantity: Number(values.availableQuantity),
     };
+
     const isEditing = Boolean(editingEquipment);
+
+    let payload: Record<string, string | number> = normalizedValues;
+
+    if (isEditing && editingEquipment) {
+      const initial = makeEditForm(editingEquipment);
+      const changedFields: Record<string, string | number> = {};
+
+      if (normalizedValues.name !== initial.name.trim()) {
+        changedFields.name = normalizedValues.name;
+      }
+      if (normalizedValues.description !== initial.description.trim()) {
+        changedFields.description = normalizedValues.description;
+      }
+      if (normalizedValues.category !== initial.category.trim()) {
+        changedFields.category = normalizedValues.category;
+      }
+      if (normalizedValues.location !== initial.location.trim()) {
+        changedFields.location = normalizedValues.location;
+      }
+      if (normalizedValues.condition !== initial.condition.trim()) {
+        changedFields.condition = normalizedValues.condition;
+      }
+      if (normalizedValues.brand !== initial.brand.trim()) {
+        changedFields.brand = normalizedValues.brand;
+      }
+      if (normalizedValues.model !== initial.model.trim()) {
+        changedFields.model = normalizedValues.model;
+      }
+      if (normalizedValues.image !== initial.image.trim()) {
+        changedFields.image = normalizedValues.image;
+      }
+      if (normalizedValues.terms !== initial.terms.trim()) {
+        changedFields.terms = normalizedValues.terms;
+      }
+      if (normalizedValues.rentalPrice !== Number(initial.rentalPrice)) {
+        changedFields.rentalPrice = normalizedValues.rentalPrice;
+      }
+      if (normalizedValues.rentalType !== initial.rentalType) {
+        changedFields.rentalType = normalizedValues.rentalType;
+      }
+      if (
+        normalizedValues.availableQuantity !== Number(initial.availableQuantity)
+      ) {
+        changedFields.availableQuantity = normalizedValues.availableQuantity;
+      }
+
+      if (Object.keys(changedFields).length === 0) {
+        setShowForm(false);
+        setEditingEquipment(null);
+        return;
+      }
+
+      payload = changedFields;
+    }
+
     const url = isEditing
       ? `${apiUrl}/equipment/${editingEquipment?._id}`
       : `${apiUrl}/equipment`;
@@ -286,7 +363,7 @@ function OwnerEquipmentContent() {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(equipmentData),
+        body: JSON.stringify(payload),
       });
       const result: EquipmentResponse = await response.json();
 
@@ -311,7 +388,7 @@ function OwnerEquipmentContent() {
         setEquipment(items =>
           items.map(item =>
             item._id === editingEquipment._id
-              ? { ...item, ...equipmentData, ...(newEquipment || {}) }
+              ? { ...item, ...payload, ...(newEquipment || {}) }
               : item,
           ),
         );
@@ -394,7 +471,6 @@ function OwnerEquipmentContent() {
       }
     >
       <section className="min-w-0">
-        {/* Header */}
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-[#ffad00]/30 bg-[#ffad00]/10 px-3 py-1 text-xs font-semibold tracking-wider text-[#ffad00]">
@@ -421,7 +497,6 @@ function OwnerEquipmentContent() {
           )}
         </div>
 
-        {/* Quick stats */}
         {!isLoading && !error && equipment.length > 0 && !showForm && (
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             <div className="relative overflow-hidden rounded-2xl border border-[#202c42] bg-[#111a2e] p-4">
@@ -445,7 +520,6 @@ function OwnerEquipmentContent() {
           </div>
         )}
 
-        {/* Form */}
         {showForm && (
           <OwnerEquipmentForm
             key={editingEquipment?._id || 'new-equipment'}
@@ -479,7 +553,6 @@ function OwnerEquipmentContent() {
 
         {isLoading && !showForm && <SkeletonList />}
 
-        {/* Empty state */}
         {!isLoading && !error && equipment.length === 0 && !showForm && (
           <div className="mt-8 flex flex-col items-center rounded-2xl border border-dashed border-[#2a3852] bg-[#111a2e] px-6 py-14 text-center">
             <span className="grid h-16 w-16 place-items-center rounded-2xl bg-[#ffad00]/10 text-[#ffad00]">
@@ -514,7 +587,6 @@ function OwnerEquipmentContent() {
           </div>
         )}
 
-        {/* Equipment list */}
         {!isLoading && equipment.length > 0 && !showForm && (
           <div className="mt-8 space-y-5">
             {equipment.map(item => (
@@ -522,7 +594,6 @@ function OwnerEquipmentContent() {
                 key={item._id}
                 className="group grid overflow-hidden rounded-2xl border border-[#202c42] bg-[#111a2e] transition duration-200 hover:-translate-y-0.5 hover:border-[#ffad00]/40 hover:shadow-[0_20px_50px_-30px_rgba(255,173,0,0.35)] sm:grid-cols-[230px_1fr]"
               >
-                {/* Image */}
                 <div className="relative min-h-48 overflow-hidden bg-[#0b1223]">
                   {item.image ? (
                     <div
@@ -555,7 +626,6 @@ function OwnerEquipmentContent() {
                   </span>
                 </div>
 
-                {/* Details */}
                 <div className="flex min-w-0 flex-col p-5 sm:p-6">
                   <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                     <div className="min-w-0">
@@ -575,7 +645,6 @@ function OwnerEquipmentContent() {
                     </span>
                   </div>
 
-                  {/* Rate and stock */}
                   <div className="mt-5 grid grid-cols-2 gap-3">
                     <div className="rounded-xl border border-[#202c42] bg-[#0c1424] px-4 py-3">
                       <p className="text-[11px] uppercase tracking-wider text-[#8391a8]">
@@ -601,8 +670,14 @@ function OwnerEquipmentContent() {
                     </div>
                   </div>
 
-                  {/* Actions */}
                   <div className="mt-5 flex flex-wrap gap-3 border-t border-[#202c42] pt-4">
+                    <Link
+                      href={`/equipment/${item._id}`}
+                      className="inline-flex items-center gap-2 rounded-lg border border-sky-400/40 bg-sky-400/10 px-4 py-2 text-sm font-semibold text-sky-300 transition hover:bg-sky-400/20"
+                    >
+                      <Icon name="eye" />
+                      View Details
+                    </Link>
                     <button
                       onClick={() => openEditForm(item)}
                       className="inline-flex items-center gap-2 rounded-lg border border-[#34425a] px-4 py-2 text-sm font-semibold transition hover:border-[#ffad00] hover:bg-[#ffad00]/10 hover:text-[#ffcf70]"
