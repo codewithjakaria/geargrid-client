@@ -49,6 +49,26 @@ export default function CustomerDashboardPage() {
         return;
       }
 
+      // Owner ও Admin-কে নিজেদের ড্যাশবোর্ডে পাঠানো
+      try {
+        const savedUser = localStorage.getItem('geargridUser');
+        const role = (
+          (JSON.parse(savedUser || '{}') as { role?: string }).role ||
+          'customer'
+        ).toLowerCase();
+
+        if (role === 'admin') {
+          router.replace('/admin-dashboard');
+          return;
+        }
+        if (role === 'owner') {
+          router.replace('/owner-dashboard');
+          return;
+        }
+      } catch {
+        // সংরক্ষিত ইউজার পড়া না গেলে customer ধরে এগোবে
+      }
+
       const apiUrl = (
         process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
       ).replace(/\/$/, '');
