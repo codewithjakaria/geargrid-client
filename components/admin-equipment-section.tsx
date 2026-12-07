@@ -6,18 +6,51 @@ import { useRouter } from 'next/navigation';
 type AdminEquipment = {
   _id: string;
   name: string;
+  description?: string;
   category: string;
   location: string;
+  condition?: string;
+  brand?: string;
+  model?: string;
   image?: string;
   rentalPrice: number;
   rentalType: string;
   availableQuantity: number;
+  terms?: string;
   status: string;
   owner?: { name?: string; email?: string };
 };
 
-type ApiMessage = { message?: string };
+type EditFormState = {
+  name: string;
+  description: string;
+  category: string;
+  location: string;
+  condition: string;
+  brand: string;
+  model: string;
+  image: string;
+  rentalPrice: string;
+  rentalType: string;
+  availableQuantity: string;
+  terms: string;
+};
+
+type ApiMessage = {
+  message?: string;
+  errors?: Record<string, string>;
+};
+
 type EquipmentStatus = 'All' | 'Pending' | 'Approved' | 'Rejected';
+
+const categories = [
+  'Construction Equipment',
+  'Photography Equipment',
+  'Vehicles & Transportation',
+  'Agriculture Equipment',
+  'Electronics',
+  'Event Equipment',
+];
 
 function formatPrice(price: number) {
   return new Intl.NumberFormat('en-BD', {
@@ -35,6 +68,33 @@ function getStatusStyle(status: string) {
     return 'border-red-400/30 bg-red-400/10 text-red-300';
   }
   return 'border-[#ffad00]/30 bg-[#ffad00]/10 text-[#ffcf70]';
+}
+
+function makeEditState(item: AdminEquipment): EditFormState {
+  return {
+    name: item.name || '',
+    description: item.description || '',
+    category: item.category || 'Construction Equipment',
+    location: item.location || '',
+    condition: item.condition || 'Good',
+    brand: item.brand || '',
+    model: item.model || '',
+    image: item.image || '',
+    rentalPrice: String(item.rentalPrice ?? ''),
+    rentalType: item.rentalType || 'Daily',
+    availableQuantity: String(item.availableQuantity ?? '1'),
+    terms: item.terms || '',
+  };
+}
+
+function formatError(result: ApiMessage, fallback: string) {
+  if (result.errors && typeof result.errors === 'object') {
+    const details = Object.values(result.errors).filter(Boolean).join(', ');
+    if (details) {
+      return `${result.message || fallback}: ${details}`;
+    }
+  }
+  return result.message || fallback;
 }
 
 function EquipmentSkeletonList() {
@@ -65,6 +125,11 @@ export default function AdminEquipmentSection() {
   const [search, setSearch] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState('');
+  const [deletingId, setDeletingId] = useState('');
+  const [editingItem, setEditingItem] = useState<AdminEquipment | null>(null);
+  const [editForm, setEditForm] = useState<EditFormState | null>(null);
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [editError, setEditError] = useState('');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
@@ -180,6 +245,170 @@ export default function AdminEquipmentSection() {
     }
   }
 
+  function startEdit(item: AdminEquipment) {
+    setEditingItem(item);
+    setEditForm(makeEditState(item));
+    setEditError('');
+    setMessage('');
+  }
+
+  function closeEdit() {
+    setEditingItem(null);
+    setEditForm(null);
+    setEditError('');
+  }
+
+  async function handleEditSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingItem || !editForm) return;
+
+    const token = localStorage.getItem('geargridToken');
+    if (!token) {
+      router.replace('/login');
+      return;
+    }
+
+    const apiUrl = (
+      process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
+    ).replace(/\/$/, '');
+
+    const initial = makeEditState(editingItem);
+    const payload: Record<string, string | number> = {};
+
+    const trimmed = {
+      name: editForm.name.trim(),
+      description: editForm.description.trim(),
+      category: editForm.category.trim(),
+      location: editForm.location.trim(),
+      condition: editForm.condition.trim(),
+      brand: editForm.brand.trim(),
+      model: editForm.model.trim(),
+      image: editForm.image.trim(),
+      rentalType: editForm.rentalType.trim(),
+      terms: editForm.terms.trim(),
+      rentalPrice: Number(editForm.rentalPrice),
+      availableQuantity: Number(editForm.availableQuantity),
+    };
+
+    if (trimmed.name !== initial.name.trim()) payload.name = trimmed.name;
+    if (trimmed.description !== initial.description.trim())
+      payload.description = trimmed.description;
+    if (trimmed.category !== initial.category.trim())
+      payload.category = trimmed.category;
+    if (trimmed.location !== initial.location.trim())
+      payload.location = trimmed.location;
+    if (trimmed.condition !== initial.condition.trim())
+      payload.condition = trimmed.condition;
+    if (trimmed.brand !== initial.brand.trim()) payload.brand = trimmed.brand;
+    if (trimmed.model !== initial.model.trim()) payload.model = trimmed.model;
+    if (trimmed.image !== initial.image.trim()) payload.image = trimmed.image;
+    if (trimmed.rentalType !== initial.rentalType.trim())
+      payload.rentalType = trimmed.rentalType;
+    if (trimmed.terms !== initial.terms.trim()) payload.terms = trimmed.terms;
+    if (trimmed.rentalPrice !== Number(initial.rentalPrice))
+      payload.rentalPrice = trimmed.rentalPrice;
+    if (trimmed.availableQuantity !== Number(initial.availableQuantity))
+      payload.availableQuantity = trimmed.availableQuantity;
+
+    if (Object.keys(payload).length === 0) {
+      closeEdit();
+      return;
+    }
+
+    setIsSavingEdit(true);
+    setEditError('');
+    setError('');
+    setMessage('');
+
+    try {
+      const response = await fetch(`${apiUrl}/equipment/${editingItem._id}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+      const result: ApiMessage = await response.json();
+
+      if (response.status === 401) {
+        localStorage.removeItem('geargridToken');
+        localStorage.removeItem('geargridUser');
+        router.replace('/login');
+        return;
+      }
+      if (!response.ok) {
+        setEditError(formatError(result, 'Could not update equipment'));
+        return;
+      }
+
+      setEquipment(items =>
+        items.map(item =>
+          item._id === editingItem._id ? { ...item, ...payload } : item,
+        ),
+      );
+      setMessage(`${trimmed.name || editingItem.name} was updated.`);
+      closeEdit();
+    } catch {
+      setEditError(
+        'Could not connect to GearGrid. Check that the server is running.',
+      );
+    } finally {
+      setIsSavingEdit(false);
+    }
+  }
+
+  async function handleDelete(item: AdminEquipment) {
+    const confirmed = window.confirm(
+      `Delete "${item.name}"? This cannot be undone.`,
+    );
+    if (!confirmed) return;
+
+    const token = localStorage.getItem('geargridToken');
+    if (!token) {
+      router.replace('/login');
+      return;
+    }
+
+    const apiUrl = (
+      process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
+    ).replace(/\/$/, '');
+    setDeletingId(item._id);
+    setError('');
+    setMessage('');
+
+    try {
+      const response = await fetch(`${apiUrl}/equipment/${item._id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const result: ApiMessage = await response.json();
+
+      if (response.status === 401) {
+        localStorage.removeItem('geargridToken');
+        localStorage.removeItem('geargridUser');
+        router.replace('/login');
+        return;
+      }
+      if (!response.ok) {
+        setError(result.message || 'Could not delete this equipment.');
+        return;
+      }
+
+      setEquipment(items => items.filter(saved => saved._id !== item._id));
+      if (editingItem?._id === item._id) {
+        closeEdit();
+      }
+      setMessage(`${item.name} was deleted.`);
+    } catch {
+      setError(
+        'Could not connect to GearGrid. Check that the server is running.',
+      );
+    } finally {
+      setDeletingId('');
+    }
+  }
+
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSearch(searchText.trim());
@@ -187,7 +416,6 @@ export default function AdminEquipmentSection() {
 
   return (
     <section className="min-w-0">
-      {/* Header */}
       <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <span className="inline-flex items-center gap-2 rounded-full border border-[#ffad00]/30 bg-[#ffad00]/10 px-3 py-1 text-xs font-semibold tracking-wider text-[#ffad00]">
@@ -198,7 +426,8 @@ export default function AdminEquipmentSection() {
             All Equipment
           </h1>
           <p className="mt-2.5 max-w-xl text-sm leading-6 text-[#a0aec4]">
-            Review listings and approve or reject equipment submitted by owners.
+            Review, approve, reject, update, or remove equipment listings across
+            the platform.
           </p>
         </div>
 
@@ -214,7 +443,216 @@ export default function AdminEquipmentSection() {
         )}
       </div>
 
-      {/* Filter & Search Bar */}
+      {editingItem && editForm && (
+        <form
+          onSubmit={handleEditSubmit}
+          className="mb-6 rounded-2xl border border-[#ffad00]/40 bg-[#111a2e] p-5 shadow-xl sm:p-6"
+        >
+          <div className="mb-5 flex items-center justify-between gap-3 border-b border-[#202c42] pb-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#ffad00]">
+                Update Equipment
+              </p>
+              <h2 className="mt-1 text-lg font-semibold text-white">
+                {editingItem.name}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={closeEdit}
+              className="rounded-lg border border-[#2a3852] px-3 py-1.5 text-xs font-semibold text-[#c7cfdd] transition hover:bg-[#1a2740] hover:text-white"
+            >
+              Close
+            </button>
+          </div>
+
+          {editError && (
+            <p
+              role="alert"
+              className="mb-4 rounded-xl border border-red-500/40 bg-[#251522] p-3.5 text-sm text-red-200"
+            >
+              {editError}
+            </p>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="grid gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#8391a8]">
+              Equipment Name
+              <input
+                value={editForm.name}
+                onChange={e =>
+                  setEditForm({ ...editForm, name: e.target.value })
+                }
+                className="min-h-11 rounded-xl border border-[#2a3852] bg-[#0b1223] px-3.5 text-sm font-normal normal-case text-white outline-none focus:border-[#ffad00]"
+                required
+              />
+            </label>
+
+            <label className="grid gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#8391a8]">
+              Category
+              <select
+                value={editForm.category}
+                onChange={e =>
+                  setEditForm({ ...editForm, category: e.target.value })
+                }
+                className="min-h-11 rounded-xl border border-[#2a3852] bg-[#0b1223] px-3.5 text-sm font-normal normal-case text-white outline-none focus:border-[#ffad00]"
+              >
+                {categories.map(cat => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="grid gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#8391a8]">
+              Location
+              <input
+                value={editForm.location}
+                onChange={e =>
+                  setEditForm({ ...editForm, location: e.target.value })
+                }
+                className="min-h-11 rounded-xl border border-[#2a3852] bg-[#0b1223] px-3.5 text-sm font-normal normal-case text-white outline-none focus:border-[#ffad00]"
+                required
+              />
+            </label>
+
+            <label className="grid gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#8391a8]">
+              Image URL
+              <input
+                value={editForm.image}
+                onChange={e =>
+                  setEditForm({ ...editForm, image: e.target.value })
+                }
+                className="min-h-11 rounded-xl border border-[#2a3852] bg-[#0b1223] px-3.5 text-sm font-normal normal-case text-white outline-none focus:border-[#ffad00]"
+                required
+              />
+            </label>
+
+            <label className="grid gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#8391a8]">
+              Rental Price (BDT)
+              <input
+                type="number"
+                min="1"
+                value={editForm.rentalPrice}
+                onChange={e =>
+                  setEditForm({ ...editForm, rentalPrice: e.target.value })
+                }
+                className="min-h-11 rounded-xl border border-[#2a3852] bg-[#0b1223] px-3.5 text-sm font-normal normal-case text-white outline-none focus:border-[#ffad00]"
+                required
+              />
+            </label>
+
+            <label className="grid gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#8391a8]">
+              Rental Type
+              <select
+                value={editForm.rentalType}
+                onChange={e =>
+                  setEditForm({ ...editForm, rentalType: e.target.value })
+                }
+                className="min-h-11 rounded-xl border border-[#2a3852] bg-[#0b1223] px-3.5 text-sm font-normal normal-case text-white outline-none focus:border-[#ffad00]"
+              >
+                <option value="Daily">Daily</option>
+                <option value="Weekly">Weekly</option>
+                <option value="Monthly">Monthly</option>
+              </select>
+            </label>
+
+            <label className="grid gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#8391a8]">
+              Available Quantity
+              <input
+                type="number"
+                min="0"
+                value={editForm.availableQuantity}
+                onChange={e =>
+                  setEditForm({
+                    ...editForm,
+                    availableQuantity: e.target.value,
+                  })
+                }
+                className="min-h-11 rounded-xl border border-[#2a3852] bg-[#0b1223] px-3.5 text-sm font-normal normal-case text-white outline-none focus:border-[#ffad00]"
+                required
+              />
+            </label>
+
+            <label className="grid gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#8391a8]">
+              Condition
+              <input
+                value={editForm.condition}
+                onChange={e =>
+                  setEditForm({ ...editForm, condition: e.target.value })
+                }
+                className="min-h-11 rounded-xl border border-[#2a3852] bg-[#0b1223] px-3.5 text-sm font-normal normal-case text-white outline-none focus:border-[#ffad00]"
+              />
+            </label>
+
+            <label className="grid gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#8391a8]">
+              Brand
+              <input
+                value={editForm.brand}
+                onChange={e =>
+                  setEditForm({ ...editForm, brand: e.target.value })
+                }
+                className="min-h-11 rounded-xl border border-[#2a3852] bg-[#0b1223] px-3.5 text-sm font-normal normal-case text-white outline-none focus:border-[#ffad00]"
+              />
+            </label>
+
+            <label className="grid gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#8391a8]">
+              Model
+              <input
+                value={editForm.model}
+                onChange={e =>
+                  setEditForm({ ...editForm, model: e.target.value })
+                }
+                className="min-h-11 rounded-xl border border-[#2a3852] bg-[#0b1223] px-3.5 text-sm font-normal normal-case text-white outline-none focus:border-[#ffad00]"
+              />
+            </label>
+
+            <label className="grid gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#8391a8] sm:col-span-2">
+              Description
+              <textarea
+                rows={3}
+                value={editForm.description}
+                onChange={e =>
+                  setEditForm({ ...editForm, description: e.target.value })
+                }
+                className="rounded-xl border border-[#2a3852] bg-[#0b1223] p-3.5 text-sm font-normal normal-case text-white outline-none focus:border-[#ffad00]"
+                required
+              />
+            </label>
+
+            <label className="grid gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#8391a8] sm:col-span-2">
+              Rental Terms
+              <textarea
+                rows={2}
+                value={editForm.terms}
+                onChange={e =>
+                  setEditForm({ ...editForm, terms: e.target.value })
+                }
+                className="rounded-xl border border-[#2a3852] bg-[#0b1223] p-3.5 text-sm font-normal normal-case text-white outline-none focus:border-[#ffad00]"
+              />
+            </label>
+          </div>
+
+          <div className="mt-5 flex flex-wrap gap-3">
+            <button
+              type="submit"
+              disabled={isSavingEdit}
+              className="rounded-xl bg-gradient-to-r from-[#ffc83d] to-[#ffad00] px-5 py-2.5 text-sm font-semibold text-[#101522] shadow-md shadow-[#ffad00]/15 transition hover:brightness-105 disabled:opacity-50"
+            >
+              {isSavingEdit ? 'Saving...' : 'Save Changes'}
+            </button>
+            <button
+              type="button"
+              onClick={closeEdit}
+              className="rounded-xl border border-[#2a3852] px-5 py-2.5 text-sm font-semibold text-[#c7cfdd] transition hover:bg-[#1a2740] hover:text-white"
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
       <div className="mb-6 grid gap-3 rounded-2xl border border-[#202c42] bg-[#111a2e] p-4 sm:grid-cols-[minmax(0,1fr)_220px] sm:items-end sm:p-5">
         <form onSubmit={submitSearch} className="flex gap-2.5">
           <label className="sr-only" htmlFor="admin-equipment-search">
@@ -263,7 +701,6 @@ export default function AdminEquipmentSection() {
         </label>
       </div>
 
-      {/* Feedback Alerts */}
       {error && (
         <p
           role="alert"
@@ -281,10 +718,8 @@ export default function AdminEquipmentSection() {
         </p>
       )}
 
-      {/* Loading State */}
       {isLoading && <EquipmentSkeletonList />}
 
-      {/* Empty State */}
       {!isLoading && !error && equipment.length === 0 && (
         <div className="flex flex-col items-center rounded-2xl border border-dashed border-[#2a3852] bg-[#111a2e] px-6 py-12 text-center">
           <span className="grid h-14 w-14 place-items-center rounded-2xl bg-[#ffad00]/10 text-[#ffad00]">
@@ -312,7 +747,6 @@ export default function AdminEquipmentSection() {
         </div>
       )}
 
-      {/* Equipment List */}
       {!isLoading && equipment.length > 0 && (
         <div className="space-y-4">
           {equipment.map(item => (
@@ -320,7 +754,6 @@ export default function AdminEquipmentSection() {
               key={item._id}
               className="group grid overflow-hidden rounded-2xl border border-[#202c42] bg-[#111a2e] transition duration-200 hover:-translate-y-0.5 hover:border-[#ffad00]/40 hover:shadow-[0_20px_50px_-30px_rgba(255,173,0,0.35)] sm:grid-cols-[220px_minmax(0,1fr)]"
             >
-              {/* Image */}
               <div className="relative min-h-48 overflow-hidden bg-[#0b1223]">
                 {item.image ? (
                   <div
@@ -353,7 +786,6 @@ export default function AdminEquipmentSection() {
                 </span>
               </div>
 
-              {/* Details */}
               <div className="flex min-w-0 flex-col justify-between p-5 sm:p-6">
                 <div>
                   <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
@@ -388,7 +820,6 @@ export default function AdminEquipmentSection() {
                     </span>
                   </div>
 
-                  {/* Metadata */}
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
                     <div className="rounded-xl border border-[#202c42] bg-[#0c1424] px-4 py-3">
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8391a8]">
@@ -426,29 +857,47 @@ export default function AdminEquipmentSection() {
                   </div>
                 </div>
 
-                {/* Actions */}
-                {item.status === 'Pending' && (
-                  <div className="mt-5 flex flex-wrap gap-3 border-t border-[#202c42] pt-4">
-                    <button
-                      type="button"
-                      disabled={updatingId === item._id}
-                      onClick={() => void updateStatus(item, 'Approved')}
-                      className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-[#07150f] shadow-md shadow-emerald-500/15 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {updatingId === item._id
-                        ? 'Saving...'
-                        : 'Approve Listing'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={updatingId === item._id}
-                      onClick={() => void updateStatus(item, 'Rejected')}
-                      className="inline-flex items-center gap-2 rounded-xl border border-red-500/40 px-4 py-2 text-sm font-semibold text-red-200 transition hover:bg-red-950/50 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      Reject
-                    </button>
-                  </div>
-                )}
+                <div className="mt-5 flex flex-wrap gap-3 border-t border-[#202c42] pt-4">
+                  {item.status === 'Pending' && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={updatingId === item._id}
+                        onClick={() => void updateStatus(item, 'Approved')}
+                        className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-semibold text-[#07150f] shadow-md shadow-emerald-500/15 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {updatingId === item._id
+                          ? 'Saving...'
+                          : 'Approve Listing'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={updatingId === item._id}
+                        onClick={() => void updateStatus(item, 'Rejected')}
+                        className="inline-flex items-center gap-2 rounded-xl border border-red-500/40 px-4 py-2 text-sm font-semibold text-red-200 transition hover:bg-red-950/50 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        Reject
+                      </button>
+                    </>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => startEdit(item)}
+                    className="inline-flex items-center gap-2 rounded-xl border border-[#34425a] px-4 py-2 text-sm font-semibold text-white transition hover:border-[#ffad00] hover:bg-[#ffad00]/10 hover:text-[#ffcf70]"
+                  >
+                    Update
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={deletingId === item._id}
+                    onClick={() => void handleDelete(item)}
+                    className="inline-flex items-center gap-2 rounded-xl border border-red-500/40 px-4 py-2 text-sm font-semibold text-red-200 transition hover:bg-red-950/50 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {deletingId === item._id ? 'Deleting...' : 'Delete'}
+                  </button>
+                </div>
               </div>
             </article>
           ))}
