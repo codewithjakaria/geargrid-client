@@ -22,6 +22,8 @@ type AuthTokenResponse = {
   token?: string;
 };
 
+const AUTH_URL = '/api/auth';
+
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -48,8 +50,7 @@ export default function LoginPage() {
       ).replace(/\/$/, '');
 
       try {
-        // ১. সেশন থেকে টোকেন আনা
-        const response = await fetch(`${apiUrl}/auth/token`, {
+        const response = await fetch(`${AUTH_URL}/token`, {
           method: 'GET',
           credentials: 'include',
         });
@@ -64,10 +65,8 @@ export default function LoginPage() {
           return;
         }
 
-        // ২. টোকেন সেভ করা
         localStorage.setItem('geargridToken', result.token);
 
-        // ৩. ইউজার ইনফো এনে সেভ করা (ইমেইল লগইনের মতো)
         const meResponse = await fetch(`${apiUrl}/me`, {
           headers: { Authorization: `Bearer ${result.token}` },
         });
@@ -98,12 +97,8 @@ export default function LoginPage() {
     setMessage('');
     setIsLoading(true);
 
-    const apiUrl = (
-      process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
-    ).replace(/\/$/, '');
-
     try {
-      const response = await fetch(`${apiUrl}/auth/sign-in/email`, {
+      const response = await fetch(`${AUTH_URL}/sign-in/email`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -118,7 +113,7 @@ export default function LoginPage() {
         return;
       }
 
-      const tokenResponse = await fetch(`${apiUrl}/auth/token`, {
+      const tokenResponse = await fetch(`${AUTH_URL}/token`, {
         method: 'GET',
         credentials: 'include',
       });
@@ -150,12 +145,8 @@ export default function LoginPage() {
     setMessage('');
     setIsLoading(true);
 
-    const apiUrl = (
-      process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'
-    ).replace(/\/$/, '');
-
     try {
-      const response = await fetch(`${apiUrl}/auth/sign-in/social`, {
+      const response = await fetch(`${AUTH_URL}/sign-in/social`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
